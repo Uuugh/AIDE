@@ -59,7 +59,7 @@ services:
     restart: ${RESTART:-unless-stopped}
 
   # Watchtower: only containers labelled watchtower.enable=true are updated.
-  # The image name is NOT verified. Check the maintained fork (nicholas-fedor/watchtower) docs.
+  # Image and schedule come from .env (WATCHTOWER_IMAGE). Tag latest exists, checked 2026-12-15.
   watchtower:
     container_name: watchtower
     image: ${WATCHTOWER_IMAGE}
