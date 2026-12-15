@@ -1,0 +1,7 @@
+.git
+.github
+docs
+compose.yaml
+renovate.json
+*.md
+LICENSE

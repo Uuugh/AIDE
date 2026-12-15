@@ -1,0 +1,72 @@
+# AIDE server stack. Compose only pulls images: CI builds them (D46).
+# DRAFT: not run yet.
+# Host folders live under ${MNT_DOCKER}/opencode and must be owned by uid 1000
+# (ssh: chmod 700). office is owned by root, mode 755: aide reads it, cannot edit it (D50).
+services:
+  aide:
+    container_name: aide
+    image: ghcr.io/uuugh/aide:${AIDE_TAG:-latest}
+    stdin_open: true
+    tty: true
+    working_dir: /home/aide/projects
+    env_file:
+      - ${MNT_DOCKER}/.secrets/OPENCODE_PASSWORD.txt
+    environment:
+      - AIDE_STAFF_REF=${AIDE_STAFF_REF:-main}
+      - LLAMA_API_KEY=${LLAMA_API_KEY}
+      - LLAMA_PORT=${LLAMA_PORT}
+    ports:
+      - ${OPENCODE_PORT}:4096
+    volumes:
+      - ${MNT_DOCKER}/opencode/data:/home/aide/opencode/data
+      - ${MNT_DOCKER}/opencode/config:/home/aide/opencode/config
+      - ${MNT_DOCKER}/opencode/ssh:/home/aide/.ssh
+      - ${MNT_DOCKER}/opencode/office:/home/aide/office
+      - ${MNT_DOCKER}/opencode/projects:/home/aide/projects
+      - ${MNT_DOCKER}/opencode/sdks:/home/aide/sdks
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    restart: ${RESTART:-unless-stopped}
+
+  llama_cpp:
+    container_name: llama_cpp
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    devices:
+      - /dev/dri:/dev/dri
+    ipc: host
+    command: >
+      --models-dir /models --models-max 1 --models-preset /models/models.ini
+      --host 0.0.0.0 --port ${LLAMA_PORT} --api-key ${LLAMA_API_KEY}
+      --n-gpu-layers 999 --flash-attn on --ctx-size 8192 --jinja
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "curl -fsS http://127.0.0.1:${LLAMA_PORT}/health >/dev/null || exit 1"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    ports:
+      - ${LLAMA_PORT}:${LLAMA_PORT}
+    environment:
+      - UID=${PUID}
+      - GID=${GUID}
+      - GIDLIST=993
+      - TZ=${TZ}
+      - HF_HUB_CACHE=/models
+    volumes:
+      - ${MNT_SSD}/models:/models
+    restart: ${RESTART:-unless-stopped}
+
+  # Watchtower: only containers labelled watchtower.enable=true are updated.
+  # The image name is NOT verified. Check the maintained fork (nicholas-fedor/watchtower) docs.
+  watchtower:
+    container_name: watchtower
+    image: ${WATCHTOWER_IMAGE}
+    environment:
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=${WATCHTOWER_SCHEDULE:-0 0 4 * * *}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: ${RESTART:-unless-stopped}
