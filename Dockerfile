@@ -5,9 +5,8 @@ FROM debian:13-slim
 
 # renovate: datasource=npm depName=@opencode/cli
 ARG OPENCODE_VERSION=2.5.1
-# renovate: datasource=github-tags depName=flutter/flutter
-ARG FLUTTER_VERSION=3.50.2
-# Flutter is NOT in the image: the entrypoint clones this tag into the sdks volume.
+# Flutter is NOT in the image: the entrypoint clones it into the sdks mount.
+# FLUTTER_VERSION (env, optional): empty = stable channel, or a tag such as 3.50.2.
 # renovate: datasource=npm depName=@playwright/mcp
 ARG PLAYWRIGHT_MCP_VERSION=0.0.87
 # renovate: datasource=npm depName=playwright
@@ -18,7 +17,6 @@ ARG CLAUDE_CODE_VERSION=
 ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
     FLUTTER_HOME=/home/aide/sdks/flutter \
-    FLUTTER_VERSION=${FLUTTER_VERSION} \
     USE_BUILTIN_RIPGREP=0
 
 # Base tools. Flutter needs: curl git unzip xz-utils zip libglu1-mesa.

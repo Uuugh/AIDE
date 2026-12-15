@@ -9,37 +9,34 @@ AIDE is a set of shared skills, agents and scripts for AI coding assistants. It 
 Run on the Docker host as root. Cut and paste. Untested until someone runs it.
 
 ```sh
-# 1. Folders. Office stays root-owned. ssh must be 700.
-mkdir -p /mnt/SSD/docker/opencode/{data,config,ssh,office,projects,sdks} /mnt/SSD/docker/.secrets
-chown -R 1000:100 /mnt/SSD/docker/opencode/{data,config,ssh,projects,sdks}
-chmod 700 /mnt/SSD/docker/opencode/ssh
+# 1. Folders. Change /srv/aide if you like. Office stays root-owned. ssh must be 700.
+export AIDE_DATA=/srv/aide
+mkdir -p $AIDE_DATA/opencode/{data,config,ssh,office,projects,sdks}
+chown -R 1000:100 $AIDE_DATA/opencode/{data,config,ssh,projects,sdks}
+chmod 700 $AIDE_DATA/opencode/ssh
 
-# 2. Password. Change it.
-echo 'OPENCODE_PASSWORD=change-me' > /mnt/SSD/docker/.secrets/OPENCODE_PASSWORD.txt
-chmod 600 /mnt/SSD/docker/.secrets/OPENCODE_PASSWORD.txt
-
-# 3. Files
-mkdir -p ~/stacks/aide && cd ~/stacks/aide
+# 2. Files
+mkdir -p ~/aide && cd ~/aide
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSL https://raw.githubusercontent.com/Uuugh/AIDE/main/.env.example -o .env
-nano .env    # fill in the keys and ports
+nano .env    # set AIDE_DATA and OPENCODE_PASSWORD
 
-# 4. Start
+# 3. Start
 docker compose pull && docker compose up -d && docker compose logs -f aide
 ```
 
 Open `http://HOST:4096`. User `opencode`, your password. First start takes several minutes (Flutter download).
 
-To push to GitHub, put a deploy key in `/mnt/SSD/docker/opencode/ssh`.
+To push to GitHub, put a deploy key in `$AIDE_DATA/opencode/ssh`.
 
 ## Update
 
 ```sh
 docker compose exec -u root aide git -C /home/aide/office pull --ff-only   # Office
-docker compose exec aide flutter upgrade                                   # Flutter
+docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)
 ```
 
-Watchtower updates the image by itself. To pin it, set `AIDE_TAG` in `.env` to a dated tag.
+Watchtower updates the image by itself. To pin versions, set `AIDE_TAG`, `AIDE_STAFF_REF` or `FLUTTER_VERSION` in `.env`.
 
 ## License
 

@@ -37,11 +37,12 @@ else
 fi
 [ -d "$OFFICE" ] && chmod -R go-w "$OFFICE" 2>/dev/null || true
 
-# Flutter SDK: installed once into the sdks volume, pinned by tag.
-# Later: ssh-free "flutter upgrade" works because the volume is writable by aide.
-if [ ! -x "$FLUTTER_HOME/bin/flutter" ] && [ -n "${FLUTTER_VERSION:-}" ]; then
-  log "installing Flutter $FLUTTER_VERSION into $FLUTTER_HOME"
-  gosu aide git clone --depth 1 --branch "$FLUTTER_VERSION" \
+# Flutter SDK: installed once into the sdks mount. FLUTTER_VERSION is optional:
+# empty = the stable channel (flutter upgrade works), a tag = pinned (upgrade does not work).
+if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
+  FLUTTER_REF=${FLUTTER_VERSION:-stable}
+  log "installing Flutter $FLUTTER_REF into $FLUTTER_HOME"
+  gosu aide git clone --depth 1 --branch "$FLUTTER_REF" \
     https://github.com/flutter/flutter.git "$FLUTTER_HOME" \
     && gosu aide flutter --version >/dev/null \
     || log "WARN: Flutter install failed"
