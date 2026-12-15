@@ -4,14 +4,6 @@ Ai Integrated Development Environment.
 
 AIDE is a set of shared skills, agents and scripts for AI coding assistants. It is built to work in OpenCode, Claude Code, Codex and GitHub Copilot.
 
-## License
-
-AIDE is licensed under the PolyForm Shield License 1.0.0. See [LICENSE](LICENSE) for the full terms. It is source-available, not open source.
-
-Required Notice: Copyright 2026 Uuugh (https://github.com/Uuugh/AIDE)
-
-Third-party material is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
-
 ## Install the aide server
 
 GitHub Actions builds the `aide` image and pushes it to `ghcr.io/uuugh/aide` (tags `latest` and a date). You never build it on the server. The steps below are untested until someone runs them.
@@ -36,3 +28,11 @@ On first start the entrypoint clones AIDE-Staff into `/home/aide/office` and ins
 - Office on demand: `docker compose exec -u root aide git -C /home/aide/office pull --ff-only`. A restart also pulls it.
 - Image: Watchtower pulls a new `aide:latest` on its schedule. To pin, set `AIDE_TAG` to a dated tag.
 - Flutter: `docker compose exec aide flutter upgrade`.
+
+## License
+
+AIDE is licensed under the PolyForm Shield License 1.0.0. See [LICENSE](LICENSE) for the full terms. It is source-available, not open source.
+
+Required Notice: Copyright 2026 Uuugh (https://github.com/Uuugh/AIDE)
+
+Third-party material is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
