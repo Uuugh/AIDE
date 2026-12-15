@@ -1,2 +1,11 @@
 # AIDE
-AI Development Environment
+
+AI Development Environment.
+
+AIDE is a set of shared skills, agents and scripts for AI coding assistants. It is built to work in OpenCode, Claude Code, Codex and GitHub Copilot.
+
+## License
+
+AIDE is licensed under the PolyForm Shield License 1.0.0. See [LICENSE](LICENSE) for the full terms. It is source-available, not open source.
+
+Required Notice: Copyright 2026 Uuugh (https://github.com/Uuugh/AIDE)
