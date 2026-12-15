@@ -9,17 +9,17 @@ AIDE is a set of shared skills, agents and scripts for AI coding assistants. It 
 Run on the Docker host as root. Cut and paste. Untested until someone runs it.
 
 ```sh
-# 1. Folders. Change /srv/aide if you like. Office stays root-owned. ssh must be 700.
-export AIDE_DATA=/srv/aide
-mkdir -p $AIDE_DATA/opencode/{data,config,ssh,office,projects,sdks}
-chown -R 1000:100 $AIDE_DATA/opencode/{data,config,ssh,projects,sdks}
-chmod 700 $AIDE_DATA/opencode/ssh
-
-# 2. Files
+# 1. Get the files and set your variables first.
 mkdir -p ~/aide && cd ~/aide
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSL https://raw.githubusercontent.com/Uuugh/AIDE/main/.env.example -o .env
 nano .env    # set AIDE_DATA and OPENCODE_PASSWORD
+
+# 2. Load the variables and create the folders from them.
+set -a; . ./.env; set +a
+mkdir -p "$AIDE_DATA"/opencode/{data,config,ssh,office,projects,sdks}
+chown -R 1000:100 "$AIDE_DATA"/opencode/{data,config,ssh,projects,sdks}
+chmod 700 "$AIDE_DATA"/opencode/ssh
 
 # 3. Start
 docker compose pull && docker compose up -d && docker compose logs -f aide
