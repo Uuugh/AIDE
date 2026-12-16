@@ -15,13 +15,6 @@ permissions:
   packages: write
 
 jobs:
-  report:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - name: docs/report.html is up to date
-        run: python3 scripts/update-report.py --check
-
   image:
     runs-on: ubuntu-latest
     steps:

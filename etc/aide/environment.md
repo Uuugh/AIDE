@@ -30,7 +30,7 @@ You see container paths only. The host paths are the user's side. Use them only 
 
 ## Tools in the image
 
-OpenCode, Claude Code, git, ripgrep, ShellCheck, Node, Python 3, an SSH client, Playwright with Chromium, and the Flutter and Dart tools (the SDK itself is in `sdks/flutter`).
+OpenCode, Claude Code, git, pandoc, ripgrep, ShellCheck, Node, Python 3, an SSH client, Playwright with Chromium, and the Flutter and Dart tools (the SDK itself is in `sdks/flutter`).
 
 ## Rules for these folders
 

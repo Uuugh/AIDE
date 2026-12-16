@@ -12,6 +12,17 @@ export PATH
 
 log() { printf 'aide-entrypoint: %s\n' "$*" >&2; }
 
+# Web password: from the secret file. OPENCODE_PASSWORD in the environment still wins.
+PASSWORD_FILE=${PASSWORD_FILE:-/run/secrets/opencode_password}
+if [ -z "${OPENCODE_PASSWORD:-}" ] && [ -r "$PASSWORD_FILE" ]; then
+  OPENCODE_PASSWORD=$(cat "$PASSWORD_FILE")
+fi
+if [ -z "${OPENCODE_PASSWORD:-}" ]; then
+  log "ERROR: no web password. Put one in the opencode_password secret file (see README)."
+  exit 1
+fi
+export OPENCODE_PASSWORD
+
 # Mount points that Docker created as root: give the top folders to aide.
 # Office is NOT in this list: root keeps it.
 for d in "$AIDE_HOME" "$AIDE_HOME/.config" "$AIDE_HOME/.local" "$AIDE_HOME/.cache" \

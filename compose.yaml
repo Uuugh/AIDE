@@ -17,7 +17,6 @@ services:
       XDG_STATE_HOME: ${XDG_STATE_HOME:-${AIDE_HOME:-/home/aide}/.local/state}
       XDG_CACHE_HOME: ${XDG_CACHE_HOME:-${AIDE_HOME:-/home/aide}/.cache}
       AIDE_HOME: ${AIDE_HOME:-/home/aide}
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD}
       GIT_USER_NAME: ${GIT_USER_NAME:-}
       GIT_USER_EMAIL: ${GIT_USER_EMAIL:-}
       # The staff (Office): its repo, and "latest" or a tag or branch to pin.
@@ -25,6 +24,9 @@ services:
       STAFF_REPO_VERSION: ${STAFF_REPO_VERSION:-latest}
       # Optional. Empty = Flutter stable channel. A tag such as 3.50.2 pins it.
       FLUTTER_VERSION: ${FLUTTER_VERSION:-}
+    # The web password is a secret file, not an environment value in .env.
+    secrets:
+      - opencode_password
     ports:
       - ${OPENCODE_PORT:-4096}:4096
     volumes:
@@ -44,13 +46,15 @@ services:
   llama_cpp:
     container_name: llama_cpp
     profiles: ["llama"]
+    secrets:
+      - llama_api_key
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan
     devices:
       - /dev/dri:/dev/dri
     ipc: host
     command: >
       --models-dir /models --models-max 1 --models-preset /models/models.ini
-      --host 0.0.0.0 --port ${LLAMA_PORT:-8080} --api-key ${LLAMA_API_KEY:-}
+      --host 0.0.0.0 --port ${LLAMA_PORT:-8080} --api-key-file /run/secrets/llama_api_key
       --n-gpu-layers 999 --flash-attn on --ctx-size 8192 --jinja
     healthcheck:
       test:
@@ -83,3 +87,10 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     restart: ${RESTART:-unless-stopped}
+
+# Secret files live in DIR_SECRETS, by default in ./.secrets. They are never mounted into ~/aide and never committed.
+secrets:
+  opencode_password:
+    file: ${DIR_SECRETS:-./.secrets}/opencode_password
+  llama_api_key:
+    file: ${DIR_SECRETS:-./.secrets}/llama_api_key

@@ -22,7 +22,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       bash ca-certificates curl gnupg git openssh-client \
       nodejs npm python3 python3-pip python3-yaml \
-      gosu ripgrep shellcheck unzip xz-utils zip libglu1-mesa \
+      gosu pandoc ripgrep shellcheck unzip xz-utils zip libglu1-mesa \
+ && pandoc --version \
  && rm -rf /var/lib/apt/lists/*
 
 # Claude Code: official apt repo.

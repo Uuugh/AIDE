@@ -13,7 +13,7 @@ Run on the Docker host as the user that owns your files (uid 1000). Cut and past
 mkdir -p ~/aide_stack && cd ~/aide_stack
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
-nano .env    # set OPENCODE_PASSWORD and GIT_USER_*; change any DIR_* you want
+nano .env    # set GIT_USER_*; change any DIR_* you want
 
 # 2. Host setup. Load the variables, then create each folder from its variable. Your edits in .env count.
 set -a; . ./.env; set +a
@@ -24,6 +24,19 @@ for dir in "${DIR_CONFIG:-$D/.config}" "${DIR_LOCAL:-$D/.local}" "${DIR_CACHE:-$
 done
 chmod 700 "${DIR_SSH:-$D/.ssh}"
 sudo chown root:root "${DIR_OFFICE:-$D/office}"    # Office is root-owned: aide reads it and cannot edit it
+
+# Passwords are kept in files, not in .env. S is the folder: ./.secrets, unless .env sets DIR_SECRETS.
+S=${DIR_SECRETS:-./.secrets}
+mkdir -p "$S" && chmod 700 "$S"      # only you can open the folder
+
+# Web login password. It asks you to type it (nothing shows as you type) and saves it.
+# Skipped if the file already exists, so running this again keeps your password.
+[ -s "$S/opencode_password" ] || { read -rsp 'Web password: ' PW; echo; printf '%s' "$PW" > "$S/opencode_password"; unset PW; }
+
+# Key for the optional local model server (llama). You do not type it: it is made at random.
+[ -s "$S/llama_api_key" ] || head -c 24 /dev/urandom | base64 > "$S/llama_api_key"
+
+chmod 600 "$S/opencode_password" "$S/llama_api_key"    # only you can read the files
 
 # Shortcuts, usable from any folder. Open a new shell to use them.
 #   aide-staff-update: update the staff (Office)    aide-cli: the OpenCode TUI in the container
@@ -36,7 +49,7 @@ docker compose pull && docker compose up -d && docker compose logs -f aide
 
 The folders must be owned by uid 1000, the user who runs these steps. Only `office` is root-owned. The layout is in [docs/layout.md](docs/layout.md).
 
-Open `http://HOST:4096` for the web UI. User `opencode`, your password. For the CLI (TUI) run `aide-cli` in a new shell. First start takes several minutes (Flutter download).
+Open `http://HOST:4096` for the web UI. User `opencode`, the password you typed. For the CLI (TUI) run `aide-cli` in a new shell. First start takes several minutes (Flutter download).
 
 To push to GitHub, put a deploy key in `$D/.ssh`.
 
@@ -48,10 +61,6 @@ docker compose exec aide flutter upgrade                                   # Flu
 ```
 
 Watchtower updates the image by itself. To pin versions, set `AIDE_VERSION`, `STAFF_REPO_VERSION` or `FLUTTER_VERSION` in `.env`. To use a different staff, set `STAFF_REPO`.
-
-## Report
-
-[docs/report.html](docs/report.html) describes what was built, how it runs, and how to install and use it. It embeds the Dockerfile, compose.yaml, .env and entrypoint. After you change any of them, run `python3 scripts/update-report.py` and commit the result. CI fails if the report is stale.
 
 ## License
 
