@@ -24,6 +24,9 @@ sudo chown root:root "$D/office"    # Office is root-owned: aide reads it and ca
 
 # 3. Start
 docker compose pull && docker compose up -d && docker compose logs -f aide
+
+# 4. Shortcut to update the staff (Office) from any folder. Open a new shell to use it.
+grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc >/dev/null
 ```
 
 This is the default layout. If you set `DIR_CONFIG`, `DIR_SSH` or another `DIR_*`, create that folder instead. The folders must be owned by uid 1000, except `office`. The layout is in [docs/layout.md](docs/layout.md).
@@ -35,7 +38,8 @@ To push to GitHub, put a deploy key in `$D/ssh`.
 ## Update
 
 ```sh
-docker compose exec -u root aide aide-office-update                        # Office
+aide-staff-update                                                          # Office (alias from the install step)
+docker compose exec -u root aide aide-office-update                        # the same, without the alias
 docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)
 ```
 

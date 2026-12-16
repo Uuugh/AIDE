@@ -165,7 +165,11 @@ chmod 700 "$D/ssh"
 sudo chown root:root "$D/office"    # Office is root-owned: aide reads it, cannot edit it
 
 # 3. Start
-docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose logs -f aide</code></pre>
+docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose logs -f aide
+
+# 4. Shortcut to update the staff (Office) from any folder. Open a new shell to use it.
+grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc &gt;/dev/null
+</code></pre>
 <p>The first start takes several minutes (Flutter download). To push to GitHub, put a deploy key in <code>$D/ssh</code>. Migrating from the old stack: <code>aide-migrate.sh --dry-run</code> first, then without the flag.</p>
 
 <h2 id="use">8. Use</h2>
@@ -175,7 +179,8 @@ docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose lo
   <li><strong>Commit</strong> with the AIDE-Staff script <code>commit.sh</code>: lint gate, secret scan, commit, push, hash check. Task branches merge with <code>--ff-only</code>.</li>
 </ul>
 <h3>Update</h3>
-<pre><code>docker compose exec -u root aide aide-office-update                        # Office now (a restart also updates it)
+<pre><code>aide-staff-update                                                          # Office now (alias from the install step; a restart also updates it)
+docker compose exec -u root aide aide-office-update                        # the same, without the alias
 docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)</code></pre>
 <p>Watchtower pulls a new <code>aide:latest</code> on its schedule (default 04:00 daily), only for containers with the label <code>com.centurylinklabs.watchtower.enable=true</code>.</p>
 <h3>Variables</h3>
