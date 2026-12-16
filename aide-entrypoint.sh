@@ -22,6 +22,14 @@ done
 # Writable state: decisions and handoffs. Git-ignored, outside Office.
 gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
 
+# Git identity, written to aide's ~/.gitconfig. Empty values leave it unchanged.
+git_identity() {
+  [ -z "${2:-}" ] && return 0
+  gosu aide env HOME="$AIDE_HOME" git config --global "$1" "$2" || log "WARN: cannot set $1"
+}
+git_identity user.name "${GIT_USER_NAME:-}"
+git_identity user.email "${GIT_USER_EMAIL:-}"
+
 # Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
 # STAFF_REPO and STAFF_REPO_VERSION choose the staff. A failure never stops the container:
 # it starts with the existing copy.

@@ -13,7 +13,7 @@ Run on the Docker host as the user that owns your files (uid 1000). Cut and past
 mkdir -p ~/aide_stack && cd ~/aide_stack
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
-nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
+nano .env    # set OPENCODE_PASSWORD and GIT_USER_*; change any DIR_* you want
 
 # 2. Host setup. Load the variables, then create each folder from its variable. Your edits in .env count.
 set -a; . ./.env; set +a

@@ -61,9 +61,9 @@
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->65<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/etc/aide/environment.md"><code>etc/aide/environment.md</code></a> (<!--n:etc/aide/environment.md-->55<!--/n:etc/aide/environment.md--> lines), <a href="https://github.com/Uuugh/AIDE/blob/main/etc/opencode/opencode.json"><code>etc/opencode/opencode.json</code></a></td><td>Baked into the image at <code>/etc/aide/</code> and <code>/etc/opencode/</code>. The first file tells the agents the folder layout (container path and bound host folder) and the user command <code>aide-staff-update</code>. The second is OpenCode's system config: its <code>instructions</code> entry loads the first file in every session (from the OpenCode docs; not run here). Claude Code does not read it.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh"><code>aide-office-update.sh</code></a> (<!--n:aide-office-update.sh-->59<!--/n:aide-office-update.sh--> lines)</td><td>Installed as <code>aide-office-update</code>. Clones or updates Office from <code>STAFF_REPO</code> at <code>STAFF_REPO_VERSION</code>. Runs at start and on demand.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->62<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->83<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->51<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->70<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->85<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->56<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
   <tr><td><code>.github/workflows/build.yml</code></td><td>CI: builds and pushes the image on every push to <code>main</code>, weekly, and on demand.</td></tr>
   <tr><td><code>renovate.json</code></td><td>Opens a pull request when a pinned version has a new release.</td></tr>
   <tr><td><code>scripts/update-report.py</code>, <code>docs/report.html</code></td><td>This report, and the script that refreshes its embedded files. CI fails the <code>report</code> job when the report is stale.</td></tr>
@@ -156,7 +156,7 @@
 mkdir -p ~/aide_stack &amp;&amp; cd ~/aide_stack
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
-nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
+nano .env    # set OPENCODE_PASSWORD and GIT_USER_*; change any DIR_* you want
 
 # 2. Host setup. Load the variables, then create each folder from its variable. Your edits in .env count.
 set -a; . ./.env; set +a
@@ -193,6 +193,7 @@ docker compose exec aide flutter upgrade                                   # Flu
 <table>
   <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
   <tr><td><code>OPENCODE_PASSWORD</code></td><td>required</td><td>Web login password (user <code>opencode</code>).</td></tr>
+  <tr><td><code>GIT_USER_NAME</code>, <code>GIT_USER_EMAIL</code></td><td>empty</td><td>Commit identity, written to <code>aide</code>'s <code>.gitconfig</code> at start. Push access is a separate SSH key in <code>.ssh</code>.</td></tr>
   <tr><td><code>AIDE_VERSION</code></td><td><code>latest</code></td><td>The image version. Pin it with a dated tag such as <code>2026-12-16</code>.</td></tr>
   <tr><td><code>STAFF_REPO</code></td><td><code>https://github.com/Uuugh/AIDE-Staff</code></td><td>The staff (agents and skills). Set another repo to use a different staff.</td></tr>
   <tr><td><code>STAFF_REPO_VERSION</code></td><td><code>latest</code></td><td><code>latest</code> follows the default branch. A tag or branch pins it.</td></tr>
@@ -320,6 +321,8 @@ services:
       XDG_CACHE_HOME: ${XDG_CACHE_HOME:-${AIDE_HOME:-/home/aide}/.cache}
       AIDE_HOME: ${AIDE_HOME:-/home/aide}
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD}
+      GIT_USER_NAME: ${GIT_USER_NAME:-}
+      GIT_USER_EMAIL: ${GIT_USER_EMAIL:-}
       # The staff (Office): its repo, and "latest" or a tag or branch to pin.
       STAFF_REPO: ${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
       STAFF_REPO_VERSION: ${STAFF_REPO_VERSION:-latest}
@@ -390,6 +393,11 @@ services:
 # Web login. User is "opencode". Change it.
 OPENCODE_PASSWORD=change-me
 
+# --- Git identity for commits made in the container ---
+# Push access is separate: an SSH key in ~/aide/.ssh
+# GIT_USER_NAME=Your Name
+# GIT_USER_EMAIL=you@example.com
+
 # --- Optional (the default is in brackets) ---
 # Time zone [UTC]
 TZ=America/New_York
@@ -459,6 +467,14 @@ done
 
 # Writable state: decisions and handoffs. Git-ignored, outside Office.
 gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
+
+# Git identity, written to aide's ~/.gitconfig. Empty values leave it unchanged.
+git_identity() {
+  [ -z "${2:-}" ] &amp;&amp; return 0
+  gosu aide env HOME="$AIDE_HOME" git config --global "$1" "$2" || log "WARN: cannot set $1"
+}
+git_identity user.name "${GIT_USER_NAME:-}"
+git_identity user.email "${GIT_USER_EMAIL:-}"
 
 # Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
 # STAFF_REPO and STAFF_REPO_VERSION choose the staff. A failure never stops the container:
