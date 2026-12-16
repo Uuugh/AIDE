@@ -16,7 +16,6 @@ ARG CLAUDE_CODE_VERSION=
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
-    FLUTTER_HOME=/home/aide/sdks/flutter \
     USE_BUILTIN_RIPGREP=0
 
 # Base tools. Flutter needs: curl git unzip xz-utils zip libglu1-mesa.
@@ -50,12 +49,13 @@ RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" "@playwright/mcp@${PLAYWRI
 RUN useradd -m -u 1000 -g 100 -s /bin/bash aide \
  && mkdir -p /home/aide/office /home/aide/sdks /home/aide/projects \
  && chown aide:users /home/aide/sdks /home/aide/projects
-ENV PATH="${FLUTTER_HOME}/bin:${FLUTTER_HOME}/bin/cache/dart-sdk/bin:${PATH}"
+# The entrypoint sets FLUTTER_HOME and PATH from AIDE_HOME.
+RUN git config --system --add safe.directory '*'
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
 RUN chmod 755 /usr/local/bin/aide-entrypoint.sh
 
-WORKDIR /home/aide/projects
+WORKDIR /home/aide/office
 EXPOSE 4096
 ENTRYPOINT ["/usr/local/bin/aide-entrypoint.sh"]
 CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]

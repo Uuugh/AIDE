@@ -1,0 +1,43 @@
+# AIDE layout
+
+The memory file for how aide is laid out. Decided with the user on 2026-12-16.
+
+## Three parts
+
+| Part | What | Updated by |
+|---|---|---|
+| AIDE | the container | `docker pull` |
+| AIDE-Staff | agents and skills | git |
+| Projects | the code | git |
+
+## Rules
+
+- **Office** is the installed AIDE-Staff at `/home/aide/office`. Root owns it, so `aide` can read the rules and cannot edit them. Root runs `git pull --ff-only` when the container starts.
+- **Entrypoint:** the Debian image starts as root, pulls Office, then drops to `aide` with `gosu`. Every session starts in Office. The same staff serves all projects.
+- **Projects** are at `/home/aide/projects/NAME` and hold code only. No agent files are in them. The agents edit them by path.
+- **Editing the staff:** edit the source clone at `projects/AIDE-Staff`, merge fast-forward only, push. Office picks the change up on its next pull.
+- **Writable state:** decisions and handoffs cannot live in Office (read-only to `aide`). They go in the git-ignored `projects/.aide`.
+- **Home:** `AIDE_HOME` is `/home/aide`. `.config`, `.local`, `.cache`, `.ssh`, `office`, `projects` and `sdks` are mounted from `~/aide/...` on the host.
+
+## Host folders (install step)
+
+```sh
+mkdir -p ~/aide/{.config,.local,.cache,projects,sdks,ssh,office}
+chmod 700 ~/aide/ssh
+```
+
+## OpenCode layout (observed)
+
+| Variable | Default | Path | Holds |
+|---|---|---|---|
+| `XDG_CONFIG_HOME` | `~/.config` | `~/.config/opencode` | `opencode.jsonc`, private `service.json`, `package.json`, `node_modules` (plugins) |
+| `XDG_DATA_HOME` | `~/.local/share` | `~/.local/share/opencode` | `opencode.db` (plus `-shm`, `-wal`, `.bak`), `log/`, `repos/`, `shell`, `tool-output` |
+| | | `~/.local/share/opencode/log` | `opencode.log`, heap and CPU profiles |
+| | | `~/.local/share/opencode/repos` | cloned git repos for references |
+| | | `~/.local/share/opencode/worktree` | git worktrees |
+| `XDG_STATE_HOME` | `~/.local/state` | `~/.local/state/opencode` | `service.json` (service registry), locks, pty |
+| `XDG_CACHE_HOME` | `~/.cache` | `~/.cache/opencode` | `bin/`, `npm/` (files that can be rebuilt) |
+| | | `/tmp/opencode` | temp files |
+| | | `/etc/opencode` | system-wide managed config: `opencode.json`, `agents/`, `commands/`, `skills/`, `plugins/`; highest precedence |
+
+Compose sets `HOME` and the four `XDG_*` variables from `AIDE_HOME`, so OpenCode finds these paths with no links.

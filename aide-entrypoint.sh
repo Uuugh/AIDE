@@ -1,30 +1,31 @@
 #!/bin/sh
 # shellcheck disable=SC2015
-# AIDE entrypoint. Starts as root, prepares the volumes, then runs the command as aide.
-# DRAFT: not run yet.
+# AIDE entrypoint. Starts as root, prepares the mounts, pulls Office, then runs the command as aide.
+# DRAFT: not run yet. Layout: docs/layout.md.
 set -eu
-# The "A && B || warn" lines are intended: a failure only logs a warning.
 
-OFFICE=/home/aide/office
+AIDE_HOME=${AIDE_HOME:-/home/aide}
+OFFICE=$AIDE_HOME/office
 STAFF_REPO=${AIDE_STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff.git}
 STAFF_REF=${AIDE_STAFF_REF:-main}
-FLUTTER_HOME=${FLUTTER_HOME:-/home/aide/sdks/flutter}
+FLUTTER_HOME=${FLUTTER_HOME:-$AIDE_HOME/sdks/flutter}
+export FLUTTER_HOME
+PATH="$FLUTTER_HOME/bin:$FLUTTER_HOME/bin/cache/dart-sdk/bin:$PATH"
+export PATH
 
 log() { printf 'aide-entrypoint: %s\n' "$*" >&2; }
 
 # Mount points that Docker created as root: give the top folders to aide.
-for d in /home/aide/opencode /home/aide/opencode/config /home/aide/opencode/data \
-         /home/aide/sdks /home/aide/projects; do
+# Office is NOT in this list: root keeps it.
+for d in "$AIDE_HOME" "$AIDE_HOME/.config" "$AIDE_HOME/.local" "$AIDE_HOME/.cache" \
+         "$AIDE_HOME/sdks" "$AIDE_HOME/projects"; do
   [ -d "$d" ] && chown aide:users "$d" 2>/dev/null || true
 done
 
-# OpenCode reads ~/.config/opencode and ~/.local/share/opencode (XDG).
-# The mounts are at /home/aide/opencode/{config,data}, so link them. Not tested.
-gosu aide mkdir -p /home/aide/.config /home/aide/.local/share
-[ -e /home/aide/.config/opencode ] || gosu aide ln -s /home/aide/opencode/config /home/aide/.config/opencode
-[ -e /home/aide/.local/share/opencode ] || gosu aide ln -s /home/aide/opencode/data /home/aide/.local/share/opencode
+# Writable state: decisions and handoffs. Git-ignored, outside Office.
+gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
 
-# Office (AIDE-Staff): root owns it, mode 755, so aide can read it and not edit it.
+# Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
 # A failure here never stops the container: it starts with the existing copy.
 if [ ! -d "$OFFICE/.git" ]; then
   git clone --depth 1 --branch "$STAFF_REF" "$STAFF_REPO" "$OFFICE" \
