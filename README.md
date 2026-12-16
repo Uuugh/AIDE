@@ -66,6 +66,21 @@ docker compose exec -u aide aide flutter upgrade  # Flutter (stable channel only
 
 Watchtower updates the image by itself. To pin versions, set `AIDE_VERSION`, `STAFF_REPO_VERSION` or `FLUTTER_VERSION` in `.env`. To use a different staff, set `STAFF_REPO`.
 
+## Build secrets (optional)
+```text
+1. hub.docker.com → Account settings (profile circle in upper rt corner) → Personal access tokens → Generate new token
+   Description                      Aide            (DOCKERHUB_USERNAME)
+   Expiration                       None
+   Repo Permissions                 Repo Read Only
+   Allow Cloud Sandboxes access     Enabled
+   > Generate > Copy Token                          (DOCKERHUB_TOKEN)
+
+2. GitHub repo: Settings → Secrets and variables → Actions → Secrets tab → New repository secret:
+   Name                             (DOCKERHUB_USERNAME)
+   Secret                           (DOCKERHUB_TOKEN)
+   > Add Secret
+```
+
 ## License
 AIDE is licensed under the PolyForm Shield License 1.0.0. See [LICENSE](LICENSE) for the full terms. It is source-available, not open source.
 
