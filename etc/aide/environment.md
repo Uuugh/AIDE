@@ -45,9 +45,10 @@ Run on the host, not in the container. You cannot run them: the container has no
 
 | Command | What it does |
 |---|---|
-| `aide-staff-update` | Updates `office` from `STAFF_REPO` at `STAFF_REPO_VERSION`. Run it after a staff change is pushed. Same as `docker exec -u root aide aide-office-update`. |
+| `aide-staff-update` | Updates `office` from `STAFF_REPO` at `STAFF_REPO_VERSION`. Run it after a staff change is pushed. |
+| `aide-cli` | Opens the OpenCode TUI in this container, as `aide`. |
 
-This is the only user command now. Do not name others.
+These are the only user commands now. Do not name others.
 
 ## Settings you can read
 

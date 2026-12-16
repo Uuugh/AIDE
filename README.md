@@ -25,8 +25,10 @@ done
 chmod 700 "${DIR_SSH:-$D/.ssh}"
 sudo chown root:root "${DIR_OFFICE:-$D/office}"    # Office is root-owned: aide reads it and cannot edit it
 
-# Shortcut to update the staff (Office) from any folder. Open a new shell to use it.
+# Shortcuts, usable from any folder. Open a new shell to use them.
+#   aide-staff-update: update the staff (Office)    aide-cli: the OpenCode TUI in the container
 grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc >/dev/null
+grep -qs aide-cli /etc/bash.bashrc || echo "alias aide-cli='docker exec -it -u aide aide opencode'" | sudo tee -a /etc/bash.bashrc >/dev/null
 
 # 3. Start
 docker compose pull && docker compose up -d && docker compose logs -f aide
@@ -34,7 +36,7 @@ docker compose pull && docker compose up -d && docker compose logs -f aide
 
 The folders must be owned by uid 1000, the user who runs these steps. Only `office` is root-owned. The layout is in [docs/layout.md](docs/layout.md).
 
-Open `http://HOST:4096`. User `opencode`, your password. First start takes several minutes (Flutter download).
+Open `http://HOST:4096` for the web UI. User `opencode`, your password. For the CLI (TUI) run `aide-cli` in a new shell. First start takes several minutes (Flutter download).
 
 To push to GitHub, put a deploy key in `$D/.ssh`.
 

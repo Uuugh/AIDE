@@ -59,7 +59,7 @@
 <table>
   <tr><th>File (in the AIDE repo)</th><th>Purpose</th></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->65<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/etc/aide/environment.md"><code>etc/aide/environment.md</code></a> (<!--n:etc/aide/environment.md-->54<!--/n:etc/aide/environment.md--> lines), <a href="https://github.com/Uuugh/AIDE/blob/main/etc/opencode/opencode.json"><code>etc/opencode/opencode.json</code></a></td><td>Baked into the image at <code>/etc/aide/</code> and <code>/etc/opencode/</code>. The first file tells the agents the folder layout (container path and bound host folder) and the user command <code>aide-staff-update</code>. The second is OpenCode's system config: its <code>instructions</code> entry loads the first file in every session (from the OpenCode docs; not run here). Claude Code does not read it.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/etc/aide/environment.md"><code>etc/aide/environment.md</code></a> (<!--n:etc/aide/environment.md-->55<!--/n:etc/aide/environment.md--> lines), <a href="https://github.com/Uuugh/AIDE/blob/main/etc/opencode/opencode.json"><code>etc/opencode/opencode.json</code></a></td><td>Baked into the image at <code>/etc/aide/</code> and <code>/etc/opencode/</code>. The first file tells the agents the folder layout (container path and bound host folder) and the user command <code>aide-staff-update</code>. The second is OpenCode's system config: its <code>instructions</code> entry loads the first file in every session (from the OpenCode docs; not run here). Claude Code does not read it.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh"><code>aide-office-update.sh</code></a> (<!--n:aide-office-update.sh-->59<!--/n:aide-office-update.sh--> lines)</td><td>Installed as <code>aide-office-update</code>. Clones or updates Office from <code>STAFF_REPO</code> at <code>STAFF_REPO_VERSION</code>. Runs at start and on demand.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->62<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->83<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
@@ -168,8 +168,10 @@ done
 chmod 700 "${DIR_SSH:-$D/.ssh}"
 sudo chown root:root "${DIR_OFFICE:-$D/office}"    # Office is root-owned: aide reads it and cannot edit it
 
-# Shortcut to update the staff (Office) from any folder. Open a new shell to use it.
+# Shortcuts, usable from any folder. Open a new shell to use them.
+#   aide-staff-update: update the staff (Office)    aide-cli: the OpenCode TUI in the container
 grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc &gt;/dev/null
+grep -qs aide-cli /etc/bash.bashrc || echo "alias aide-cli='docker exec -it -u aide aide opencode'" | sudo tee -a /etc/bash.bashrc &gt;/dev/null
 
 # 3. Start
 docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose logs -f aide
@@ -179,6 +181,7 @@ docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose lo
 <h2 id="use">8. Use</h2>
 <ul>
   <li><strong>Open</strong> <code>http://HOST:4096</code> (<a href="https://opencode.ai/docs/web/">web UI docs</a>; use HTTPS through a reverse proxy before you use a microphone, see <a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia">getUserMedia</a>). User <code>opencode</code>, your password.</li>
+  <li><strong>CLI:</strong> run <code>aide-cli</code> on the host (alias for <code>docker exec -it -u aide aide opencode</code>). It is the OpenCode TUI inside the container, started in Office, as user <code>aide</code>.</li>
   <li><strong>Work</strong> in OpenCode. Projects are in <code>/home/aide/projects/NAME</code>. Close the laptop: the session and any compile keep running on the server.</li>
   <li><strong>Commit</strong> with the AIDE-Staff script <code>commit.sh</code>: lint gate, secret scan, commit, push, hash check. Task branches merge with <code>--ff-only</code>.</li>
 </ul>
@@ -543,9 +546,10 @@ Run on the host, not in the container. You cannot run them: the container has no
 
 | Command | What it does |
 |---|---|
-| `aide-staff-update` | Updates `office` from `STAFF_REPO` at `STAFF_REPO_VERSION`. Run it after a staff change is pushed. Same as `docker exec -u root aide aide-office-update`. |
+| `aide-staff-update` | Updates `office` from `STAFF_REPO` at `STAFF_REPO_VERSION`. Run it after a staff change is pushed. |
+| `aide-cli` | Opens the OpenCode TUI in this container, as `aide`. |
 
-This is the only user command now. Do not name others.
+These are the only user commands now. Do not name others.
 
 ## Settings you can read
 
