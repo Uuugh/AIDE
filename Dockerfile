@@ -53,7 +53,8 @@ RUN useradd -m -u 1000 -g 100 -s /bin/bash aide \
 RUN git config --system --add safe.directory '*'
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
-RUN chmod 755 /usr/local/bin/aide-entrypoint.sh
+COPY aide-office-update.sh /usr/local/bin/aide-office-update
+RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update
 
 WORKDIR /home/aide/office
 EXPOSE 4096

@@ -20,7 +20,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPORT = ROOT / "docs" / "report.html"
-SOURCES = ["Dockerfile", "compose.yaml", ".env", "aide-entrypoint.sh"]
+SOURCES = ["Dockerfile", "compose.yaml", ".env", "aide-entrypoint.sh", "aide-office-update.sh"]
 
 SRC = re.compile(r"<!--src:(.+?)-->.*?<!--/src:\1-->", re.S)
 NUM = re.compile(r"<!--n:(.+?)-->.*?<!--/n:\1-->", re.S)

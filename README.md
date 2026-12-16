@@ -35,11 +35,11 @@ To push to GitHub, put a deploy key in `$D/ssh`.
 ## Update
 
 ```sh
-docker compose exec -u root aide git -C /home/aide/office pull --ff-only   # Office
+docker compose exec -u root aide aide-office-update                        # Office
 docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)
 ```
 
-Watchtower updates the image by itself. To pin versions, set `AIDE_TAG`, `AIDE_STAFF_REF` or `FLUTTER_VERSION` in `.env`.
+Watchtower updates the image by itself. To pin versions, set `AIDE_VERSION`, `STAFF_REPO_VERSION` or `FLUTTER_VERSION` in `.env`. To use a different staff, set `STAFF_REPO`.
 
 ## Report
 

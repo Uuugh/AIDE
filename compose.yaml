@@ -5,7 +5,7 @@
 services:
   aide:
     container_name: aide
-    image: ghcr.io/uuugh/aide:${AIDE_TAG:-latest}
+    image: ghcr.io/uuugh/aide:${AIDE_VERSION:-latest}
     stdin_open: true
     tty: true
     working_dir: ${AIDE_HOME:-/home/aide}/office
@@ -18,7 +18,9 @@ services:
       XDG_CACHE_HOME: ${XDG_CACHE_HOME:-${AIDE_HOME:-/home/aide}/.cache}
       AIDE_HOME: ${AIDE_HOME:-/home/aide}
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD}
-      AIDE_STAFF_REF: ${AIDE_STAFF_REF:-main}
+      # The staff (Office): its repo, and "latest" or a tag or branch to pin.
+      STAFF_REPO: ${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
+      STAFF_REPO_VERSION: ${STAFF_REPO_VERSION:-latest}
       # Optional. Empty = Flutter stable channel. A tag such as 3.50.2 pins it.
       FLUTTER_VERSION: ${FLUTTER_VERSION:-}
     ports:

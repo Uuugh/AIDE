@@ -12,7 +12,7 @@ The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 
 ## Rules
 
-- **Office** is the installed AIDE-Staff at `/home/aide/office`. Root owns it, so `aide` can read the rules and cannot edit them. Root runs `git pull --ff-only` when the container starts.
+- **Office** is the installed AIDE-Staff at `/home/aide/office`. Root owns it, so `aide` can read the rules and cannot edit them. Root updates it when the container starts (`aide-office-update`: `git pull --ff-only` for `latest`, a pinned checkout otherwise). `STAFF_REPO` and `STAFF_REPO_VERSION` choose the staff.
 - **Entrypoint:** the Debian image starts as root, pulls Office, then drops to `aide` with `gosu`. Every session starts in Office. The same staff serves all projects.
 - **Projects** are at `/home/aide/projects/NAME` and hold code only. No agent files are in them. The agents edit them by path.
 - **Editing the staff:** edit the source clone at `projects/AIDE-Staff`, merge fast-forward only, push. Office picks the change up on its next pull.

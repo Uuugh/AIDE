@@ -5,9 +5,6 @@
 set -eu
 
 AIDE_HOME=${AIDE_HOME:-/home/aide}
-OFFICE=$AIDE_HOME/office
-STAFF_REPO=${AIDE_STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff.git}
-STAFF_REF=${AIDE_STAFF_REF:-main}
 FLUTTER_HOME=${FLUTTER_HOME:-$AIDE_HOME/sdks/flutter}
 export FLUTTER_HOME
 PATH="$FLUTTER_HOME/bin:$FLUTTER_HOME/bin/cache/dart-sdk/bin:$PATH"
@@ -26,27 +23,40 @@ done
 gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
 
 # Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
-# A failure here never stops the container: it starts with the existing copy.
-if [ ! -d "$OFFICE/.git" ]; then
-  git clone --depth 1 --branch "$STAFF_REF" "$STAFF_REPO" "$OFFICE" \
-    || log "WARN: could not clone $STAFF_REPO ($STAFF_REF)"
-else
-  # fetch + checkout also works for a tag, where "git pull --ff-only" does not.
-  git -C "$OFFICE" fetch --depth 1 origin "$STAFF_REF" \
-    && git -C "$OFFICE" checkout -q --detach FETCH_HEAD \
-    || log "WARN: could not update Office; using the existing copy"
-fi
-[ -d "$OFFICE" ] && chmod -R go-w "$OFFICE" 2>/dev/null || true
+# STAFF_REPO and STAFF_REPO_VERSION choose the staff. A failure never stops the container:
+# it starts with the existing copy.
+aide-office-update || log "WARN: could not update Office; using the existing copy"
 
-# Flutter SDK: installed once into the sdks mount. FLUTTER_VERSION is optional:
-# empty = the stable channel (flutter upgrade works), a tag = pinned (upgrade does not work).
-if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
-  FLUTTER_REF=${FLUTTER_VERSION:-stable}
-  log "installing Flutter $FLUTTER_REF into $FLUTTER_HOME"
-  gosu aide git clone --depth 1 --branch "$FLUTTER_REF" \
-    https://github.com/flutter/flutter.git "$FLUTTER_HOME" \
-    && gosu aide flutter --version >/dev/null \
-    || log "WARN: Flutter install failed"
-fi
+# Flutter SDK in the sdks mount, driven by FLUTTER_VERSION:
+#   empty = the stable branch (flutter upgrade works); a tag such as 3.50.2 = pinned (upgrade does not).
+# The version is applied at every start, not only the first install.
+flutter_sync() {
+  want=${FLUTTER_VERSION:-}
+  case $want in *[!A-Za-z0-9._-]*) log "WARN: bad FLUTTER_VERSION: $want"; return 0 ;; esac
+  if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
+    log "installing Flutter ${want:-stable} into $FLUTTER_HOME"
+    gosu aide git clone --depth 1 --branch "${want:-stable}" -- \
+      https://github.com/flutter/flutter.git "$FLUTTER_HOME" || return 1
+    gosu aide flutter --version >/dev/null || return 1
+    return 0
+  fi
+  branch=$(gosu aide git -C "$FLUTTER_HOME" symbolic-ref -q --short HEAD 2>/dev/null || true)
+  if [ -n "$want" ]; then
+    cur=$(gosu aide git -C "$FLUTTER_HOME" describe --tags --exact-match 2>/dev/null || true)
+    [ "$cur" = "$want" ] && [ -z "$branch" ] && return 0
+    log "pinning Flutter to $want"
+    gosu aide git -C "$FLUTTER_HOME" fetch --depth 1 origin "refs/tags/$want:refs/tags/$want" || return 1
+    gosu aide git -C "$FLUTTER_HOME" checkout -q "refs/tags/$want" || return 1
+  elif [ -z "$branch" ]; then
+    log "FLUTTER_VERSION is empty: back to the stable branch"
+    gosu aide git -C "$FLUTTER_HOME" fetch --depth 1 origin stable:refs/remotes/origin/stable || return 1
+    gosu aide git -C "$FLUTTER_HOME" checkout -q -B stable origin/stable || return 1
+    gosu aide git -C "$FLUTTER_HOME" branch -q -u origin/stable || return 1
+  else
+    return 0
+  fi
+  gosu aide flutter --version >/dev/null || return 1
+}
+flutter_sync || log "WARN: Flutter setup failed"
 
 exec gosu aide "$@"

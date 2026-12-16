@@ -58,10 +58,11 @@
 <h2 id="built">2. What was built</h2>
 <table>
   <tr><th>File (in the AIDE repo)</th><th>Purpose</th></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->61<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->52<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->81<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->48<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->62<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh"><code>aide-office-update.sh</code></a> (<!--n:aide-office-update.sh-->59<!--/n:aide-office-update.sh--> lines)</td><td>Installed as <code>aide-office-update</code>. Clones or updates Office from <code>STAFF_REPO</code> at <code>STAFF_REPO_VERSION</code>. Runs at start and on demand.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->62<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->83<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->50<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
   <tr><td><code>.github/workflows/build.yml</code></td><td>CI: builds and pushes the image on every push to <code>main</code>, weekly, and on demand.</td></tr>
   <tr><td><code>renovate.json</code></td><td>Opens a pull request when a pinned version has a new release.</td></tr>
   <tr><td><code>scripts/update-report.py</code>, <code>docs/report.html</code></td><td>This report, and the script that refreshes its embedded files. CI fails the <code>report</code> job when the report is stale.</td></tr>
@@ -99,7 +100,7 @@
   <tr><td>Playwright 1.60.0, <code>@playwright/mcp</code> 0.0.87, Chromium</td><td><a href="https://github.com/microsoft/playwright">playwright</a>, <a href="https://github.com/microsoft/playwright-mcp">playwright-mcp</a> (<a href="https://raw.githubusercontent.com/microsoft/playwright/main/docs/src/browsers.md">browser install docs</a>)</td><td><code>npm install -g</code>, <code>playwright install --with-deps chromium</code></td><td>Renovate pull request</td></tr>
   <tr><td>Flutter and Dart (<code>dart mcp-server</code>)</td><td><a href="https://github.com/flutter/flutter">flutter/flutter</a> (<a href="https://docs.flutter.dev/install/manual">install docs</a>, <a href="https://raw.githubusercontent.com/dart-lang/ai/main/pkgs/dart_mcp_server/README.md">dart_mcp_server</a>)</td><td>Cloned on first start into the <code>sdks</code> mount. <code>FLUTTER_VERSION</code> empty = stable channel</td><td><code>flutter upgrade</code> (stable only)</td></tr>
   <tr><td>git, ripgrep, ShellCheck, Node, Python 3, OpenSSH client, gosu</td><td>Debian apt</td><td><code>apt-get install</code></td><td>CI rebuild</td></tr>
-  <tr><td>Office (AIDE-Staff)</td><td><a href="https://github.com/Uuugh/AIDE-Staff">Uuugh/AIDE-Staff</a></td><td>Cloned by the entrypoint; <code>AIDE_STAFF_REF</code> = branch or tag</td><td>git, pulled at every start</td></tr>
+  <tr><td>Office (AIDE-Staff)</td><td><a href="https://github.com/Uuugh/AIDE-Staff">Uuugh/AIDE-Staff</a></td><td>Cloned by <code>aide-office-update</code>; <code>STAFF_REPO</code> picks the repo, <code>STAFF_REPO_VERSION</code> picks <code>latest</code> or a tag or branch to pin</td><td>git, updated at every start and on demand</td></tr>
   <tr><td>Image registry</td><td><a href="https://github.com/Uuugh/AIDE/pkgs/container/aide">ghcr.io/uuugh/aide</a> (public)</td><td>Tags <code>latest</code> and a date, such as <code>2026-12-16</code></td><td>CI</td></tr>
   <tr><td>CI</td><td>GitHub Actions: <a href="https://github.com/actions/checkout">checkout</a>, <a href="https://github.com/docker/setup-buildx-action">setup-buildx</a>, <a href="https://github.com/docker/login-action">login</a>, <a href="https://github.com/docker/metadata-action">metadata</a>, <a href="https://github.com/docker/build-push-action">build-push</a></td><td><code>build.yml</code>, versions pinned (checked 2026-12-15)</td><td>Renovate (<a href="https://docs.renovatebot.com/modules/manager/regex/">regex manager docs</a>)</td></tr>
   <tr><td>Auto-update</td><td>Watchtower fork <a href="https://github.com/nicholas-fedor/watchtower">nicholas-fedor/watchtower</a> (<a href="https://watchtower.nickfedor.com/v1.25.0/getting-started/container-selection/">label docs</a>). The original <a href="https://github.com/containrrr/watchtower">containrrr/watchtower</a> is archived</td><td>Compose service, label-gated</td><td>Pulls <code>aide:latest</code> on a schedule</td></tr>
@@ -112,8 +113,8 @@
   <li>The container starts as <strong>root</strong> in <code>/home/aide/office</code>.</li>
   <li>The entrypoint gives the writable mounts (<code>.config</code>, <code>.local</code>, <code>.cache</code>, <code>sdks</code>, <code>projects</code>) to user <code>aide</code> (uid 1000, gid 100). Office is left to root.</li>
   <li>It creates <code>projects/.aide</code>, the writable place for decisions and handoffs.</li>
-  <li><strong>Office:</strong> clones AIDE-Staff on the first start. Later it runs <code>fetch</code> and <code>checkout</code> of <code>AIDE_STAFF_REF</code>. If the network fails it warns and keeps the old copy. Office stays root-owned, mode 755.</li>
-  <li><strong>Flutter:</strong> if <code>sdks/flutter/bin/flutter</code> is missing, it clones the stable channel (or the tag in <code>FLUTTER_VERSION</code>). This takes several minutes and needs network.</li>
+  <li><strong>Office:</strong> runs <code>aide-office-update</code>. With <code>STAFF_REPO_VERSION=latest</code> it clones the default branch on the first start and then runs <code>git pull --ff-only</code>. With a tag or branch it fetches and checks out that pin. A new <code>STAFF_REPO</code>, or a switch from a pin back to <code>latest</code>, clones again. If the network fails it warns and keeps the old copy. Office stays root-owned, mode 755.</li>
+  <li><strong>Flutter:</strong> if <code>sdks/flutter/bin/flutter</code> is missing, it clones the stable branch (or the tag in <code>FLUTTER_VERSION</code>). On later starts it applies <code>FLUTTER_VERSION</code> too: a tag pins the SDK, and an empty value returns it to the stable branch. The first install takes several minutes and needs network.</li>
   <li>It drops to <code>aide</code> with <code>gosu</code> and runs <code>opencode serve --hostname 0.0.0.0 --port 4096</code>.</li>
 </ol>
 <p>Compose sets <code>HOME</code> and <code>XDG_CONFIG_HOME</code>, <code>XDG_DATA_HOME</code>, <code>XDG_STATE_HOME</code>, <code>XDG_CACHE_HOME</code> from <code>AIDE_HOME</code> (<code>/home/aide</code>), so OpenCode finds its files with no symlinks. The web UI is served on port 4096 with Basic auth (user <code>opencode</code>, password <code>OPENCODE_PASSWORD</code>).</p>
@@ -174,15 +175,16 @@ docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose lo
   <li><strong>Commit</strong> with the AIDE-Staff script <code>commit.sh</code>: lint gate, secret scan, commit, push, hash check. Task branches merge with <code>--ff-only</code>.</li>
 </ul>
 <h3>Update</h3>
-<pre><code>docker compose exec -u root aide git -C /home/aide/office pull --ff-only   # Office now (a restart also pulls)
+<pre><code>docker compose exec -u root aide aide-office-update                        # Office now (a restart also updates it)
 docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)</code></pre>
 <p>Watchtower pulls a new <code>aide:latest</code> on its schedule (default 04:00 daily), only for containers with the label <code>com.centurylinklabs.watchtower.enable=true</code>.</p>
 <h3>Variables</h3>
 <table>
   <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
   <tr><td><code>OPENCODE_PASSWORD</code></td><td>required</td><td>Web login password (user <code>opencode</code>).</td></tr>
-  <tr><td><code>AIDE_TAG</code></td><td><code>latest</code></td><td>Pin the image: a dated tag such as <code>2026-12-16</code>.</td></tr>
-  <tr><td><code>AIDE_STAFF_REF</code></td><td><code>main</code></td><td>Office branch or tag.</td></tr>
+  <tr><td><code>AIDE_VERSION</code></td><td><code>latest</code></td><td>The image version. Pin it with a dated tag such as <code>2026-12-16</code>.</td></tr>
+  <tr><td><code>STAFF_REPO</code></td><td><code>https://github.com/Uuugh/AIDE-Staff</code></td><td>The staff (agents and skills). Set another repo to use a different staff.</td></tr>
+  <tr><td><code>STAFF_REPO_VERSION</code></td><td><code>latest</code></td><td><code>latest</code> follows the default branch. A tag or branch pins it.</td></tr>
   <tr><td><code>FLUTTER_VERSION</code></td><td>empty</td><td>Empty = stable channel. A tag such as <code>3.50.2</code> pins it. A pinned tag cannot use <code>flutter upgrade</code>.</td></tr>
   <tr><td><code>OPENCODE_PORT</code>, <code>TZ</code>, <code>RESTART</code></td><td>4096, UTC, unless-stopped</td><td>Port on the host, time zone, restart policy.</td></tr>
   <tr><td><code>AIDE_HOME</code>, <code>XDG_*</code></td><td><code>/home/aide</code> and below</td><td>Home inside the container.</td></tr>
@@ -198,6 +200,7 @@ docker compose exec aide flutter upgrade                                   # Flu
   <li>The image is public at <code>ghcr.io/uuugh/aide</code>, tags <code>latest</code>, <code>2026-12-15</code>, <code>2026-12-16</code> (registry tag list read without login).</li>
   <li>Entrypoint and migration script: <code>sh -n</code> and ShellCheck clean. YAML and JSON files parse.</li>
   <li><code>aide-migrate.sh</code>: tested in a scratch fixture (dry run, real run, second run, bad options).</li>
+  <li>Office update and Flutter version logic (<code>aide-office-update</code>, <code>FLUTTER_VERSION</code>): tested in a scratch fixture with local git repos standing in for AIDE-Staff and Flutter. Cases: fresh install, rerun, pin a tag, back to latest or stable, a different staff repo, bad values. The real Flutter tool was not run.</li>
   <li>The Watchtower fork image exists on ghcr.io with a <code>latest</code> tag.</li>
   <li>Every link in this report returned HTTP 200 when checked on 2026-12-16, except the <code>.env</code> file link, which works once the file is pushed.</li>
 </ul>
@@ -275,7 +278,8 @@ RUN useradd -m -u 1000 -g 100 -s /bin/bash aide \
 RUN git config --system --add safe.directory '*'
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
-RUN chmod 755 /usr/local/bin/aide-entrypoint.sh
+COPY aide-office-update.sh /usr/local/bin/aide-office-update
+RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update
 
 WORKDIR /home/aide/office
 EXPOSE 4096
@@ -289,7 +293,7 @@ CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]</code></pre
 services:
   aide:
     container_name: aide
-    image: ghcr.io/uuugh/aide:${AIDE_TAG:-latest}
+    image: ghcr.io/uuugh/aide:${AIDE_VERSION:-latest}
     stdin_open: true
     tty: true
     working_dir: ${AIDE_HOME:-/home/aide}/office
@@ -302,7 +306,9 @@ services:
       XDG_CACHE_HOME: ${XDG_CACHE_HOME:-${AIDE_HOME:-/home/aide}/.cache}
       AIDE_HOME: ${AIDE_HOME:-/home/aide}
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD}
-      AIDE_STAFF_REF: ${AIDE_STAFF_REF:-main}
+      # The staff (Office): its repo, and "latest" or a tag or branch to pin.
+      STAFF_REPO: ${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
+      STAFF_REPO_VERSION: ${STAFF_REPO_VERSION:-latest}
       # Optional. Empty = Flutter stable channel. A tag such as 3.50.2 pins it.
       FLUTTER_VERSION: ${FLUTTER_VERSION:-}
     ports:
@@ -375,10 +381,12 @@ OPENCODE_PASSWORD=change-me
 TZ=America/New_York
 # Host port [4096]
 # OPENCODE_PORT=4096
-# Image tag: latest, or a dated tag such as 2026-12-15 to pin [latest]
-# AIDE_TAG=latest
-# Office (AIDE-Staff) branch or tag [main]
-# AIDE_STAFF_REF=main
+# Image version: latest, or a dated tag such as 2026-12-16 to pin [latest]
+# AIDE_VERSION=latest
+# The staff (Office): its git repo [https://github.com/Uuugh/AIDE-Staff]
+# STAFF_REPO=https://github.com/Uuugh/AIDE-Staff
+# latest = the default branch, kept current. Or a tag or branch to pin [latest]
+# STAFF_REPO_VERSION=latest
 # [unless-stopped]
 # RESTART=unless-stopped
 
@@ -420,9 +428,6 @@ TZ=America/New_York
 set -eu
 
 AIDE_HOME=${AIDE_HOME:-/home/aide}
-OFFICE=$AIDE_HOME/office
-STAFF_REPO=${AIDE_STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff.git}
-STAFF_REF=${AIDE_STAFF_REF:-main}
 FLUTTER_HOME=${FLUTTER_HOME:-$AIDE_HOME/sdks/flutter}
 export FLUTTER_HOME
 PATH="$FLUTTER_HOME/bin:$FLUTTER_HOME/bin/cache/dart-sdk/bin:$PATH"
@@ -441,30 +446,103 @@ done
 gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
 
 # Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
-# A failure here never stops the container: it starts with the existing copy.
-if [ ! -d "$OFFICE/.git" ]; then
-  git clone --depth 1 --branch "$STAFF_REF" "$STAFF_REPO" "$OFFICE" \
-    || log "WARN: could not clone $STAFF_REPO ($STAFF_REF)"
-else
-  # fetch + checkout also works for a tag, where "git pull --ff-only" does not.
-  git -C "$OFFICE" fetch --depth 1 origin "$STAFF_REF" \
-    &amp;&amp; git -C "$OFFICE" checkout -q --detach FETCH_HEAD \
-    || log "WARN: could not update Office; using the existing copy"
-fi
-[ -d "$OFFICE" ] &amp;&amp; chmod -R go-w "$OFFICE" 2&gt;/dev/null || true
+# STAFF_REPO and STAFF_REPO_VERSION choose the staff. A failure never stops the container:
+# it starts with the existing copy.
+aide-office-update || log "WARN: could not update Office; using the existing copy"
 
-# Flutter SDK: installed once into the sdks mount. FLUTTER_VERSION is optional:
-# empty = the stable channel (flutter upgrade works), a tag = pinned (upgrade does not work).
-if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
-  FLUTTER_REF=${FLUTTER_VERSION:-stable}
-  log "installing Flutter $FLUTTER_REF into $FLUTTER_HOME"
-  gosu aide git clone --depth 1 --branch "$FLUTTER_REF" \
-    https://github.com/flutter/flutter.git "$FLUTTER_HOME" \
-    &amp;&amp; gosu aide flutter --version &gt;/dev/null \
-    || log "WARN: Flutter install failed"
-fi
+# Flutter SDK in the sdks mount, driven by FLUTTER_VERSION:
+#   empty = the stable branch (flutter upgrade works); a tag such as 3.50.2 = pinned (upgrade does not).
+# The version is applied at every start, not only the first install.
+flutter_sync() {
+  want=${FLUTTER_VERSION:-}
+  case $want in *[!A-Za-z0-9._-]*) log "WARN: bad FLUTTER_VERSION: $want"; return 0 ;; esac
+  if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
+    log "installing Flutter ${want:-stable} into $FLUTTER_HOME"
+    gosu aide git clone --depth 1 --branch "${want:-stable}" -- \
+      https://github.com/flutter/flutter.git "$FLUTTER_HOME" || return 1
+    gosu aide flutter --version &gt;/dev/null || return 1
+    return 0
+  fi
+  branch=$(gosu aide git -C "$FLUTTER_HOME" symbolic-ref -q --short HEAD 2&gt;/dev/null || true)
+  if [ -n "$want" ]; then
+    cur=$(gosu aide git -C "$FLUTTER_HOME" describe --tags --exact-match 2&gt;/dev/null || true)
+    [ "$cur" = "$want" ] &amp;&amp; [ -z "$branch" ] &amp;&amp; return 0
+    log "pinning Flutter to $want"
+    gosu aide git -C "$FLUTTER_HOME" fetch --depth 1 origin "refs/tags/$want:refs/tags/$want" || return 1
+    gosu aide git -C "$FLUTTER_HOME" checkout -q "refs/tags/$want" || return 1
+  elif [ -z "$branch" ]; then
+    log "FLUTTER_VERSION is empty: back to the stable branch"
+    gosu aide git -C "$FLUTTER_HOME" fetch --depth 1 origin stable:refs/remotes/origin/stable || return 1
+    gosu aide git -C "$FLUTTER_HOME" checkout -q -B stable origin/stable || return 1
+    gosu aide git -C "$FLUTTER_HOME" branch -q -u origin/stable || return 1
+  else
+    return 0
+  fi
+  gosu aide flutter --version &gt;/dev/null || return 1
+}
+flutter_sync || log "WARN: Flutter setup failed"
 
 exec gosu aide "$@"</code></pre><!--/src:aide-entrypoint.sh-->
+<h3><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh">aide-office-update.sh</a></h3>
+<!--src:aide-office-update.sh--><pre><code>#!/bin/sh
+# Update Office (the AIDE-Staff clone) to STAFF_REPO at STAFF_REPO_VERSION.
+# Runs as root: at container start (from the entrypoint) and on demand:
+#   docker compose exec -u root aide aide-office-update
+# STAFF_REPO_VERSION: "latest" follows the default branch (git pull --ff-only).
+# Any other value is a tag or branch and is pinned (detached checkout).
+# A new STAFF_REPO, or a switch from a pin back to "latest", clones again:
+# Office is a managed copy. Edit the staff in projects/AIDE-Staff, not here.
+# DRAFT: tested only in a scratch fixture. Layout: docs/layout.md.
+set -eu
+
+OFFICE=${AIDE_HOME:-/home/aide}/office
+REPO=${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
+VER=${STAFF_REPO_VERSION:-latest}
+
+log() { printf 'aide-office-update: %s\n' "$*" &gt;&amp;2; }
+g() { git -c safe.directory='*' -C "$OFFICE" "$@"; }
+
+case $VER in
+  *[!A-Za-z0-9._/-]*|"") log "bad STAFF_REPO_VERSION: $VER"; exit 1 ;;
+esac
+
+clone() {
+  if [ "$VER" = latest ]; then
+    git clone --depth 1 -- "$REPO" "$OFFICE"
+  else
+    git clone --depth 1 --branch "$VER" -- "$REPO" "$OFFICE"
+  fi
+}
+
+wipe() {
+  case $OFFICE in ""|/) log "refusing to empty '$OFFICE'"; exit 1 ;; esac
+  find "$OFFICE" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+}
+
+mkdir -p "$OFFICE"
+need_clone=0
+if [ ! -d "$OFFICE/.git" ]; then
+  need_clone=1
+elif [ "$(g remote get-url origin 2&gt;/dev/null || true)" != "$REPO" ]; then
+  log "STAFF_REPO changed: cloning $REPO"
+  need_clone=1
+elif [ "$VER" = latest ] &amp;&amp; ! g symbolic-ref -q HEAD &gt;/dev/null 2&gt;&amp;1; then
+  log "back to latest: cloning again"
+  need_clone=1
+fi
+
+if [ "$need_clone" -eq 1 ]; then
+  [ -d "$OFFICE/.git" ] &amp;&amp; wipe
+  clone
+elif [ "$VER" = latest ]; then
+  g pull --ff-only
+else
+  g fetch --depth 1 origin "$VER"
+  g checkout -q --detach FETCH_HEAD
+fi
+
+chmod -R go-w "$OFFICE"
+log "Office at $(g rev-parse --short HEAD) ($REPO, $VER)"</code></pre><!--/src:aide-office-update.sh-->
 
 <h2>11. Next steps</h2>
 <ol>
