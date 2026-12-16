@@ -1,0 +1,2 @@
+# AIDE settings
+`env` shows `AIDE_HOME`, `STAFF_REPO`, `STAFF_REPO_VERSION` and `FLUTTER_VERSION`. Do not print `OPENCODE_PASSWORD`.

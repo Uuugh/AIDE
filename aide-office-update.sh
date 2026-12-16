@@ -6,7 +6,7 @@
 # Any other value is a tag or branch and is pinned (detached checkout).
 # A new STAFF_REPO, or a switch from a pin back to "latest", clones again:
 # Office is a managed copy. Edit the staff in projects/AIDE-Staff, not here.
-# DRAFT: tested only in a scratch fixture. Layout: docs/layout.md.
+# Layout: docs/layout.md.
 set -eu
 
 OFFICE=${AIDE_HOME:-/home/aide}/office

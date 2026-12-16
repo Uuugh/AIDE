@@ -1,7 +1,5 @@
-# AIDE server stack. Compose only pulls images: CI builds them.
-# DRAFT: not run yet. Layout: docs/layout.md.
-# Host folders default to ~/aide/... Every path can be overridden in .env (DIR_*).
-# office is owned by root, mode 755: aide reads it and cannot edit it.
+# AIDE server stack. CI builds the image; compose only pulls it. Layout: docs/layout.md.
+# Host folders default to ~/aide/... and can be changed in .env (DIR_*).
 services:
   aide:
     container_name: aide
@@ -19,12 +17,9 @@ services:
       AIDE_HOME: ${AIDE_HOME:-/home/aide}
       GIT_USER_NAME: ${GIT_USER_NAME:-}
       GIT_USER_EMAIL: ${GIT_USER_EMAIL:-}
-      # The staff (Office): its repo, and "latest" or a tag or branch to pin.
       STAFF_REPO: ${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
       STAFF_REPO_VERSION: ${STAFF_REPO_VERSION:-latest}
-      # Optional. Empty = Flutter stable channel. A tag such as 3.50.2 pins it.
       FLUTTER_VERSION: ${FLUTTER_VERSION:-}
-    # The web password is a secret file, not an environment value in .env.
     secrets:
       - opencode_password
     ports:
@@ -42,7 +37,7 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
 
-  # Optional local model server. Start it with: docker compose --profile llama up -d
+# Optional: docker compose --profile llama up -d
   llama_cpp:
     container_name: llama_cpp
     profiles: ["llama"]
@@ -75,8 +70,7 @@ services:
       - ${DIR_MODELS:-${DIR_HOME:-~/aide}/models}:/models
     restart: ${RESTART:-unless-stopped}
 
-  # Watchtower: only containers labelled watchtower.enable=true are updated.
-  # Image and schedule come from .env (WATCHTOWER_IMAGE). Tag latest exists, checked 2026-12-15.
+# Updates only containers labelled watchtower.enable=true.
   watchtower:
     container_name: watchtower
     image: ${WATCHTOWER_IMAGE:-ghcr.io/nicholas-fedor/watchtower:latest}
@@ -88,7 +82,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     restart: ${RESTART:-unless-stopped}
 
-# Secret files live in DIR_SECRETS, by default in ./.secrets. They are never mounted into ~/aide and never committed.
+# Secret files, never committed and never mounted into ~/aide.
 secrets:
   opencode_password:
     file: ${DIR_SECRETS:-./.secrets}/opencode_password

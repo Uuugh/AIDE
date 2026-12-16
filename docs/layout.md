@@ -1,9 +1,7 @@
 # AIDE layout
-
 The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 
 ## Three parts
-
 | Part | What | Updated by |
 |---|---|---|
 | AIDE | the container | `docker pull` |
@@ -11,7 +9,6 @@ The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 | Projects | the code | git |
 
 ## Rules
-
 - **Office** is the installed AIDE-Staff at `/home/aide/office`. Root owns it, so `aide` can read the rules and cannot edit them. Root updates it when the container starts (`aide-office-update`: `git pull --ff-only` for `latest`, a pinned checkout otherwise). `STAFF_REPO` and `STAFF_REPO_VERSION` choose the staff.
 - **Entrypoint:** the Debian image starts as root, pulls Office, then drops to `aide` with `gosu`. Every session starts in Office. The same staff serves all projects.
 - **Projects** are at `/home/aide/projects/NAME` and hold code only. No agent files are in them. The agents edit them by path.
@@ -20,14 +17,12 @@ The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 - **Home:** `AIDE_HOME` is `/home/aide`. `.config`, `.local`, `.cache`, `.ssh`, `office`, `projects` and `sdks` are mounted from `~/aide/...` on the host.
 
 ## Host folders (install step)
-
 ```sh
 mkdir -p ~/aide/{.config,.local,.cache,projects,sdks,.ssh,office}
 chmod 700 ~/aide/.ssh
 ```
 
 ## OpenCode layout (observed)
-
 | Variable | Default | Path | Holds |
 |---|---|---|---|
 | `XDG_CONFIG_HOME` | `~/.config` | `~/.config/opencode` | `opencode.jsonc`, private `service.json`, `package.json`, `node_modules` (plugins) |

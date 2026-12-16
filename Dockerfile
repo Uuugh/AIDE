@@ -1,5 +1,4 @@
 # AIDE dev container: OpenCode + Claude Code + Flutter/Dart + Playwright + git.
-# Builds in CI (checked 2026-12-16). Not run yet.
 # Every version is an ARG so Renovate can bump it and CI can rebuild.
 FROM debian:13-slim
 
@@ -52,6 +51,8 @@ RUN useradd -m -u 1000 -g 100 -s /bin/bash aide \
  && chown aide:users /home/aide/sdks /home/aide/projects
 # The entrypoint sets FLUTTER_HOME and PATH from AIDE_HOME.
 RUN git config --system --add safe.directory '*'
+# For "docker exec": the entrypoint's PATH does not reach it. Default AIDE_HOME only.
+ENV PATH="/home/aide/sdks/flutter/bin:/home/aide/sdks/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
 COPY aide-office-update.sh /usr/local/bin/aide-office-update

@@ -1,7 +1,7 @@
 #!/bin/sh
 # shellcheck disable=SC2015
 # AIDE entrypoint. Starts as root, prepares the mounts, pulls Office, then runs the command as aide.
-# DRAFT: not run yet. Layout: docs/layout.md.
+# Layout: docs/layout.md.
 set -eu
 
 AIDE_HOME=${AIDE_HOME:-/home/aide}
