@@ -1,5 +1,5 @@
 # AIDE dev container: OpenCode + Claude Code + Flutter/Dart + Playwright + git.
-# DRAFT. Not built or tested yet (no docker in the authoring session).
+# Builds in CI (checked 2026-12-16). Not run yet.
 # Every version is an ARG so Renovate can bump it and CI can rebuild.
 FROM debian:13-slim
 
