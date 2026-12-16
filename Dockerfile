@@ -56,9 +56,10 @@ ENV PATH="/home/aide/sdks/flutter/bin:/home/aide/sdks/flutter/bin/cache/dart-sdk
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
 COPY aide-office-update.sh /usr/local/bin/aide-office-update
+COPY aide-sandbox-run.sh /usr/local/bin/aide-sandbox-run
 # The environment file for the agents, and the OpenCode system config that loads it.
 COPY etc/ /etc/
-RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update \
+RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update /usr/local/bin/aide-sandbox-run \
  && chmod -R a+rX /etc/aide /etc/opencode
 
 WORKDIR /home/aide/office

@@ -70,6 +70,33 @@ services:
       - ${DIR_MODELS:-${DIR_HOME:-~/aide}/models}:/models
     restart: ${RESTART:-unless-stopped}
 
+# A second, throwaway AIDE to try third-party skills: aide-sandbox. New container on every run.
+# No SSH key, projects, config, data or web password. It has network, so give it a capped API key.
+  sandbox:
+    container_name: aide_sandbox
+    profiles: ["sandbox"]
+    image: ghcr.io/uuugh/aide:${AIDE_VERSION:-latest}
+    user: "1000:100"
+    entrypoint: ["/usr/local/bin/aide-sandbox-run"]
+    environment:
+      TZ: ${TZ:-UTC}
+      HOME: /home/aide
+      SANDBOX_KEY_ENV: ${SANDBOX_KEY_ENV:-ANTHROPIC_API_KEY}
+      SANDBOX_MODEL: ${SANDBOX_MODEL:-}
+      SANDBOX_TIMEOUT: ${SANDBOX_TIMEOUT:-900}
+    secrets:
+      - sandbox_api_key
+    volumes:
+      - ${DIR_SANDBOX:-${DIR_HOME:-~/aide}/sandbox}:/home/aide/sandbox
+      - ${DIR_OFFICE:-${DIR_HOME:-~/aide}/office}:/home/aide/office:ro
+    networks:
+      - sandbox
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SANDBOX_MEMORY:-4g}
+    cpus: ${SANDBOX_CPUS:-2}
+    pids_limit: 512
+
 # Updates only containers labelled watchtower.enable=true.
   watchtower:
     container_name: watchtower
@@ -88,3 +115,9 @@ secrets:
     file: ${DIR_SECRETS:-./.secrets}/opencode_password
   llama_api_key:
     file: ${DIR_SECRETS:-./.secrets}/llama_api_key
+  sandbox_api_key:
+    file: ${DIR_SECRETS:-./.secrets}/sandbox_api_key
+
+# The sandbox is not on the network of the other services.
+networks:
+  sandbox: {}

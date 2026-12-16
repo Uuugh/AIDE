@@ -17,7 +17,8 @@ nano .env                                            # set GIT_USER_*; change an
 set -a; . ./.env; set +a
 D=${DIR_HOME:-$HOME/aide}
 for dir in "${DIR_CONFIG:-$D/.config}" "${DIR_LOCAL:-$D/.local}" "${DIR_CACHE:-$D/.cache}" \
-           "${DIR_OFFICE:-$D/office}" "${DIR_PROJECTS:-$D/projects}" "${DIR_SDKS:-$D/sdks}" "${DIR_SSH:-$D/.ssh}"; do
+           "${DIR_OFFICE:-$D/office}" "${DIR_PROJECTS:-$D/projects}" "${DIR_SDKS:-$D/sdks}" "${DIR_SSH:-$D/.ssh}" \
+           "${DIR_SANDBOX:-$D/sandbox}"; do
   mkdir -p "$dir"
 done
 chmod 700 "${DIR_SSH:-$D/.ssh}"
@@ -35,11 +36,17 @@ mkdir -p "$S" && chmod 700 "$S"                      # only you can open the fol
 
 chmod 600 "$S/opencode_password" "$S/llama_api_key"  # only you can read the files
 
+# API key for the sandbox, with a spending limit set at your provider. Enter nothing to skip.
+[ -e "$S/sandbox_api_key" ] || { read -rsp 'Sandbox API key: ' K; echo; printf '%s' "$K" > "$S/sandbox_api_key"; unset K; }
+chmod 600 "$S/sandbox_api_key"
+
 # Shortcuts (open a new shell to use them):
 #   aide-staff-update   update the staff (Office)
 #   aide-cli            the OpenCode TUI in the container
+#   aide-sandbox        run one job in a throwaway AIDE
 grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc >/dev/null
 grep -qs aide-cli /etc/bash.bashrc || echo "alias aide-cli='docker exec -it -u aide aide opencode'" | sudo tee -a /etc/bash.bashrc >/dev/null
+grep -qs aide-sandbox /etc/bash.bashrc || echo "alias aide-sandbox='docker compose -f $HOME/aide_stack/compose.yaml run --rm sandbox'" | sudo tee -a /etc/bash.bashrc >/dev/null
 
 # 3. Start
 docker compose pull && docker compose up -d && docker compose logs -f aide
