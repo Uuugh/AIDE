@@ -136,7 +136,7 @@
         ~/aide/.config   --> /home/aide/.config          |-- OpenCode (web UI + agent loop)
         ~/aide/.local    --> /home/aide/.local           |-- Claude Code, git, ripgrep, ShellCheck
         ~/aide/.cache    --> /home/aide/.cache           |-- Flutter + Dart (+ dart mcp-server)
-        ~/aide/ssh       --> /home/aide/.ssh             |-- Playwright MCP + Chromium
+        ~/aide/.ssh       --> /home/aide/.ssh             |-- Playwright MCP + Chromium
         ~/aide/office    --> /home/aide/office  (root)   `-- reads rules from Office
         ~/aide/projects  --> /home/aide/projects
         ~/aide/sdks      --> /home/aide/sdks
@@ -161,8 +161,8 @@ nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
 # 2. Load the variables and create the folders from them.
 set -a; . ./.env; set +a
 D=${DIR_HOME:-$HOME/aide}
-mkdir -p "$D"/{.config,.local,.cache,projects,sdks,ssh,office}
-chmod 700 "$D/ssh"
+mkdir -p "$D"/{.config,.local,.cache,projects,sdks,.ssh,office}
+chmod 700 "$D/.ssh"
 sudo chown root:root "$D/office"    # Office is root-owned: aide reads it, cannot edit it
 
 # 3. Start
@@ -171,7 +171,7 @@ docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose lo
 # 4. Shortcut to update the staff (Office) from any folder. Open a new shell to use it.
 grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc &gt;/dev/null
 </code></pre>
-<p>The first start takes several minutes (Flutter download). To push to GitHub, put a deploy key in <code>$D/ssh</code>. Migrating from the old stack: <code>aide-migrate.sh --dry-run</code> first, then without the flag.</p>
+<p>The first start takes several minutes (Flutter download). To push to GitHub, put a deploy key in <code>$D/.ssh</code>. Migrating from the old stack: <code>aide-migrate.sh --dry-run</code> first, then without the flag.</p>
 
 <h2 id="use">8. Use</h2>
 <ul>
@@ -329,7 +329,7 @@ services:
       - ${DIR_OFFICE:-${DIR_HOME:-~/aide}/office}:${AIDE_HOME:-/home/aide}/office
       - ${DIR_PROJECTS:-${DIR_HOME:-~/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
       - ${DIR_SDKS:-${DIR_HOME:-~/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
-      - ${DIR_SSH:-${DIR_HOME:-~/aide}/ssh}:${AIDE_HOME:-/home/aide}/.ssh
+      - ${DIR_SSH:-${DIR_HOME:-~/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh
     labels:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
@@ -512,7 +512,7 @@ All paths are inside the container. A bound folder lives on the host and keeps i
 | `AIDE_HOME/projects/AIDE-Staff` | (inside `projects`) | read and write | The source clone of the staff. Edit the staff here, never in `office`. |
 | `AIDE_HOME/projects/.aide` | (inside `projects`) | read and write | Your state: decisions and handoffs. Not in git. |
 | `AIDE_HOME/sdks` | `~/aide/sdks` | read and write | SDKs. Flutter is in `sdks/flutter`. |
-| `AIDE_HOME/.ssh` | `~/aide/ssh` | read and write | The GitHub deploy key. Never print it. |
+| `AIDE_HOME/.ssh` | `~/aide/.ssh` | read and write | The GitHub deploy key. Never print it. |
 | `AIDE_HOME/.config` | `~/aide/.config` | read and write | OpenCode config: `.config/opencode`. |
 | `AIDE_HOME/.local` | `~/aide/.local` | read and write | OpenCode data (`.local/share/opencode`: sessions, logs) and state (`.local/state/opencode`). |
 | `AIDE_HOME/.cache` | `~/aide/.cache` | read and write | Files that can be rebuilt. |

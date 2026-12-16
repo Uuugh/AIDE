@@ -18,8 +18,8 @@ nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
 # 2. Load the variables and create the folders from them.
 set -a; . ./.env; set +a
 D=${DIR_HOME:-$HOME/aide}
-mkdir -p "$D"/{.config,.local,.cache,projects,sdks,ssh,office}
-chmod 700 "$D/ssh"
+mkdir -p "$D"/{.config,.local,.cache,projects,sdks,.ssh,office}
+chmod 700 "$D/.ssh"
 sudo chown root:root "$D/office"    # Office is root-owned: aide reads it and cannot edit it
 
 # 3. Start
@@ -33,7 +33,7 @@ This is the default layout. If you set `DIR_CONFIG`, `DIR_SSH` or another `DIR_*
 
 Open `http://HOST:4096`. User `opencode`, your password. First start takes several minutes (Flutter download).
 
-To push to GitHub, put a deploy key in `$D/ssh`.
+To push to GitHub, put a deploy key in `$D/.ssh`.
 
 ## Update
 

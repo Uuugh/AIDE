@@ -22,8 +22,8 @@ The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 ## Host folders (install step)
 
 ```sh
-mkdir -p ~/aide/{.config,.local,.cache,projects,sdks,ssh,office}
-chmod 700 ~/aide/ssh
+mkdir -p ~/aide/{.config,.local,.cache,projects,sdks,.ssh,office}
+chmod 700 ~/aide/.ssh
 ```
 
 ## OpenCode layout (observed)

@@ -33,7 +33,7 @@ services:
       - ${DIR_OFFICE:-${DIR_HOME:-~/aide}/office}:${AIDE_HOME:-/home/aide}/office
       - ${DIR_PROJECTS:-${DIR_HOME:-~/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
       - ${DIR_SDKS:-${DIR_HOME:-~/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
-      - ${DIR_SSH:-${DIR_HOME:-~/aide}/ssh}:${AIDE_HOME:-/home/aide}/.ssh
+      - ${DIR_SSH:-${DIR_HOME:-~/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh
     labels:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}

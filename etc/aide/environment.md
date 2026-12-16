@@ -18,7 +18,7 @@ All paths are inside the container. A bound folder lives on the host and keeps i
 | `AIDE_HOME/projects/AIDE-Staff` | (inside `projects`) | read and write | The source clone of the staff. Edit the staff here, never in `office`. |
 | `AIDE_HOME/projects/.aide` | (inside `projects`) | read and write | Your state: decisions and handoffs. Not in git. |
 | `AIDE_HOME/sdks` | `~/aide/sdks` | read and write | SDKs. Flutter is in `sdks/flutter`. |
-| `AIDE_HOME/.ssh` | `~/aide/ssh` | read and write | The GitHub deploy key. Never print it. |
+| `AIDE_HOME/.ssh` | `~/aide/.ssh` | read and write | The GitHub deploy key. Never print it. |
 | `AIDE_HOME/.config` | `~/aide/.config` | read and write | OpenCode config: `.config/opencode`. |
 | `AIDE_HOME/.local` | `~/aide/.local` | read and write | OpenCode data (`.local/share/opencode`: sessions, logs) and state (`.local/state/opencode`). |
 | `AIDE_HOME/.cache` | `~/aide/.cache` | read and write | Files that can be rebuilt. |
