@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIDE container: build report</title>
+<style>
+  :root { --ink:#1b1f24; --mute:#57606a; --line:#d0d7de; --bg:#fff; --soft:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --accent:#0969da; }
+  * { box-sizing: border-box; }
+  body { font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); margin:0; }
+  main { max-width:960px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  h2 { font-size:20px; margin:40px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p { margin:8px 0; }
+  .sub { color:var(--mute); margin:0 0 18px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--soft); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; }
+  code { background:var(--soft); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--soft); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow:auto; }
+  pre code { background:none; padding:0; }
+  .badge { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:10px; border:1px solid; white-space:nowrap; }
+  .ok   { color:var(--ok);   border-color:var(--ok); }
+  .warn { color:var(--warn); border-color:var(--warn); }
+  .bad  { color:var(--bad);  border-color:var(--bad); }
+  .box { border:1px solid var(--line); border-left:4px solid var(--accent); background:var(--soft); padding:10px 14px; border-radius:4px; margin:14px 0; }
+  .box.warn { border-left-color:var(--warn); }
+  ul, ol { margin:6px 0 6px 22px; padding:0; }
+  li { margin:3px 0; }
+  nav { background:var(--soft); border:1px solid var(--line); border-radius:6px; padding:8px 14px; margin:18px 0; font-size:14px; }
+  nav a { margin-right:12px; color:var(--accent); text-decoration:none; white-space:nowrap; }
+  footer { margin-top:48px; padding-top:12px; border-top:1px solid var(--line); color:var(--mute); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>AIDE container: build report</h1>
+<p class="sub"><!--gen-->Generated 2026-12-16<!--/gen--> &middot; Repository <a href="https://github.com/Uuugh/AIDE">github.com/Uuugh/AIDE</a> &middot; Image <a href="https://github.com/Uuugh/AIDE/pkgs/container/aide">ghcr.io/uuugh/aide</a> &middot; Kept in sync by <code>scripts/update-report.py</code> (CI checks it)</p>
+
+<nav>
+  <a href="#summary">Summary</a><a href="#built">What was built</a><a href="#how">How it was built</a>
+  <a href="#components">Components</a><a href="#runs">How it runs</a><a href="#together">How it fits together</a>
+  <a href="#install">Install</a><a href="#use">Use</a><a href="#status">Status</a><a href="#files">Files</a><a href="#sources">Sources</a>
+</nav>
+
+<h2 id="summary">1. Summary</h2>
+<p><strong>AIDE</strong> is one Docker image that holds a complete AI development environment. It runs on a server all the time, so the AI keeps working and compiling when your laptop is closed. You connect from a browser, VS Code or another container.</p>
+<ul>
+  <li><strong>One image, built by git.</strong> GitHub Actions builds <code>ghcr.io/uuugh/aide</code>. Nobody builds on the server. Compose only pulls.</li>
+  <li><strong>Three parts, three update paths:</strong> the container (<code>docker pull</code>), the agents and skills "AIDE-Staff" (git), and your projects (git).</li>
+  <li><strong>Data stays outside the image.</strong> Every folder you care about is a bind mount from the host.</li>
+</ul>
+<div class="box warn"><strong>Status:</strong> the image <em>builds</em> in CI (every run I checked succeeded; see <a href="https://github.com/Uuugh/AIDE/actions/runs/49607031686">the first run</a>). Nobody has <em>run</em> the container yet. Everything under "How it runs" is design, not observed behavior. See <a href="#status">Status</a>.</div>
+
+<h2 id="built">2. What was built</h2>
+<table>
+  <tr><th>File (in the AIDE repo)</th><th>Purpose</th></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->61<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->52<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->81<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->48<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
+  <tr><td><code>.github/workflows/build.yml</code></td><td>CI: builds and pushes the image on every push to <code>main</code>, weekly, and on demand.</td></tr>
+  <tr><td><code>renovate.json</code></td><td>Opens a pull request when a pinned version has a new release.</td></tr>
+  <tr><td><code>scripts/update-report.py</code>, <code>docs/report.html</code></td><td>This report, and the script that refreshes its embedded files. CI fails the <code>report</code> job when the report is stale.</td></tr>
+  <tr><td><code>README.md</code>, <code>docs/layout.md</code></td><td>Install and update steps (cut and paste), and the layout memory file.</td></tr>
+  <tr><td><code>docs/legacy-stack/</code></td><td>Two handoffs from the old multi-container stack, kept as requirements for the Flutter environment. Host names are replaced by placeholders.</td></tr>
+  <tr><td><code>.dockerignore</code>, <code>.gitignore</code></td><td>Keep docs, scripts and <code>.env</code> out of the image, so a real password never enters it.</td></tr>
+</table>
+<p>Outside the repo (in the workspace): <code>deliverables/aide-migrate.sh</code>, a host script that copies the old stack's data into the new layout (copy only, never deletes).</p>
+
+<h2 id="how">3. How it was built</h2>
+<p>The design came from decisions made with the user. Each is in the decision log (<code>decisions.sh find TERM</code>).</p>
+<table>
+  <tr><th>Decision</th><th>Choice</th><th>Why</th></tr>
+  <tr><td>D46</td><td>Own image, not <code>FROM</code> the OpenCode image</td><td>One image for every part, rebuilt from git.</td></tr>
+  <tr><td>D47</td><td>Base <code>debian:13-slim</code></td><td>The old Flutter container already ran Flutter, Dart and a web build on it. Alpine is untested for Flutter.</td></tr>
+  <tr><td>D49</td><td>Flutter SDK lives in a bind mount, not the image</td><td>The SDK can update while the build environment stays stable.</td></tr>
+  <tr><td>D51</td><td>Merges are fast-forward only</td><td>Safe for a shared folder: never creates a merge commit, fails if histories diverge.</td></tr>
+  <tr><td>D58</td><td>Three parts, <code>AIDE_HOME</code>, XDG variables, <code>DIR_*</code> mounts</td><td>One home folder with paths set by variables needs no symlinks, and every folder stays overridable.</td></tr>
+  <tr><td>R132</td><td>Keep the application apart from the data</td><td>A new image replaces the old one without touching state.</td></tr>
+</table>
+<h3>Steps</h3>
+<ol>
+  <li><strong>Research</strong> (subagents, with sources): Watchtower status (the original <a href="https://github.com/containrrr/watchtower">is archived</a>; the <a href="https://github.com/nicholas-fedor/watchtower"><code>nicholas-fedor</code> fork</a> is maintained), install and pin methods for each tool on Debian 13, OpenCode voice and dictation options (<a href="https://github.com/slaid098/OpenCodeVoice">OpenCodeVoice</a>, <a href="https://github.com/rhasspy/wyoming-faster-whisper">Wyoming faster-whisper</a>, <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>), Desktop and web-terminal options.</li>
+  <li><strong>Draft</strong> Dockerfile, entrypoint, compose, CI, Renovate config. GitHub Action versions were read from the GitHub API on 2026-12-15 (checkout v7.0.1, setup-buildx v4.4.1, login v4.8.0, metadata v6.2.0, build-push v7.4.0).</li>
+  <li><strong>Check</strong> what can be checked without Docker: <code>sh -n</code> and ShellCheck on scripts, YAML and JSON parse, the lint gate and a secret scan before each commit.</li>
+  <li><strong>Commit and push</strong> through <code>commit.sh</code> (lint gate, secret scan, push, hash check). CI built the image on every push.</li>
+</ol>
+
+<h2 id="components">4. Components</h2>
+<table>
+  <tr><th>Component</th><th>Source</th><th>Installed and pinned by</th><th>Updated by</th></tr>
+  <tr><td>Base OS</td><td><a href="https://hub.docker.com/_/debian"><code>debian:13-slim</code></a></td><td><code>FROM</code></td><td>CI rebuild</td></tr>
+  <tr><td>OpenCode 2.5.1</td><td><a href="https://github.com/anomalyco/opencode">anomalyco/opencode</a>, npm <a href="https://registry.npmjs.org/@opencode%2fcli"><code>@opencode/cli</code></a></td><td><code>npm install -g</code>, <code>ARG OPENCODE_VERSION</code></td><td>Renovate pull request</td></tr>
+  <tr><td>Claude Code</td><td>Anthropic apt repo (<a href="https://code.claude.com/docs/en/setup.md">setup</a>, <a href="https://downloads.claude.ai/claude-code/apt/stable/dists/stable/main/binary-amd64/Packages">package index</a>)</td><td><code>apt install claude-code</code>; <code>ARG CLAUDE_CODE_VERSION</code> optional, empty = newest stable</td><td>Weekly CI rebuild</td></tr>
+  <tr><td>Playwright 1.60.0, <code>@playwright/mcp</code> 0.0.87, Chromium</td><td><a href="https://github.com/microsoft/playwright">playwright</a>, <a href="https://github.com/microsoft/playwright-mcp">playwright-mcp</a> (<a href="https://raw.githubusercontent.com/microsoft/playwright/main/docs/src/browsers.md">browser install docs</a>)</td><td><code>npm install -g</code>, <code>playwright install --with-deps chromium</code></td><td>Renovate pull request</td></tr>
+  <tr><td>Flutter and Dart (<code>dart mcp-server</code>)</td><td><a href="https://github.com/flutter/flutter">flutter/flutter</a> (<a href="https://docs.flutter.dev/install/manual">install docs</a>, <a href="https://raw.githubusercontent.com/dart-lang/ai/main/pkgs/dart_mcp_server/README.md">dart_mcp_server</a>)</td><td>Cloned on first start into the <code>sdks</code> mount. <code>FLUTTER_VERSION</code> empty = stable channel</td><td><code>flutter upgrade</code> (stable only)</td></tr>
+  <tr><td>git, ripgrep, ShellCheck, Node, Python 3, OpenSSH client, gosu</td><td>Debian apt</td><td><code>apt-get install</code></td><td>CI rebuild</td></tr>
+  <tr><td>Office (AIDE-Staff)</td><td><a href="https://github.com/Uuugh/AIDE-Staff">Uuugh/AIDE-Staff</a></td><td>Cloned by the entrypoint; <code>AIDE_STAFF_REF</code> = branch or tag</td><td>git, pulled at every start</td></tr>
+  <tr><td>Image registry</td><td><a href="https://github.com/Uuugh/AIDE/pkgs/container/aide">ghcr.io/uuugh/aide</a> (public)</td><td>Tags <code>latest</code> and a date, such as <code>2026-12-16</code></td><td>CI</td></tr>
+  <tr><td>CI</td><td>GitHub Actions: <a href="https://github.com/actions/checkout">checkout</a>, <a href="https://github.com/docker/setup-buildx-action">setup-buildx</a>, <a href="https://github.com/docker/login-action">login</a>, <a href="https://github.com/docker/metadata-action">metadata</a>, <a href="https://github.com/docker/build-push-action">build-push</a></td><td><code>build.yml</code>, versions pinned (checked 2026-12-15)</td><td>Renovate (<a href="https://docs.renovatebot.com/modules/manager/regex/">regex manager docs</a>)</td></tr>
+  <tr><td>Auto-update</td><td>Watchtower fork <a href="https://github.com/nicholas-fedor/watchtower">nicholas-fedor/watchtower</a> (<a href="https://watchtower.nickfedor.com/v1.25.0/getting-started/container-selection/">label docs</a>). The original <a href="https://github.com/containrrr/watchtower">containrrr/watchtower</a> is archived</td><td>Compose service, label-gated</td><td>Pulls <code>aide:latest</code> on a schedule</td></tr>
+  <tr><td>Local models (optional)</td><td><a href="https://github.com/ggml-org/llama.cpp">ggml-org/llama.cpp</a> (<code>server-vulkan</code> image)</td><td>Compose profile <code>llama</code></td><td>Manual</td></tr>
+</table>
+
+<h2 id="runs">5. How it runs</h2>
+<p>Startup sequence of the <code>aide</code> container (design; see Status):</p>
+<ol>
+  <li>The container starts as <strong>root</strong> in <code>/home/aide/office</code>.</li>
+  <li>The entrypoint gives the writable mounts (<code>.config</code>, <code>.local</code>, <code>.cache</code>, <code>sdks</code>, <code>projects</code>) to user <code>aide</code> (uid 1000, gid 100). Office is left to root.</li>
+  <li>It creates <code>projects/.aide</code>, the writable place for decisions and handoffs.</li>
+  <li><strong>Office:</strong> clones AIDE-Staff on the first start. Later it runs <code>fetch</code> and <code>checkout</code> of <code>AIDE_STAFF_REF</code>. If the network fails it warns and keeps the old copy. Office stays root-owned, mode 755.</li>
+  <li><strong>Flutter:</strong> if <code>sdks/flutter/bin/flutter</code> is missing, it clones the stable channel (or the tag in <code>FLUTTER_VERSION</code>). This takes several minutes and needs network.</li>
+  <li>It drops to <code>aide</code> with <code>gosu</code> and runs <code>opencode serve --hostname 0.0.0.0 --port 4096</code>.</li>
+</ol>
+<p>Compose sets <code>HOME</code> and <code>XDG_CONFIG_HOME</code>, <code>XDG_DATA_HOME</code>, <code>XDG_STATE_HOME</code>, <code>XDG_CACHE_HOME</code> from <code>AIDE_HOME</code> (<code>/home/aide</code>), so OpenCode finds its files with no symlinks. The web UI is served on port 4096 with Basic auth (user <code>opencode</code>, password <code>OPENCODE_PASSWORD</code>).</p>
+
+<h2 id="together">6. How the components work together</h2>
+<pre><code>  BUILD PATH (git, no human)                        RUN PATH (server)
+  --------------------------                        -----------------
+  Renovate ---PR---> GitHub repo (AIDE)
+                         |  push / weekly
+                         v
+                  GitHub Actions --build--> ghcr.io/uuugh/aide:latest
+                                                   |
+                                  Watchtower ---pull (scheduled)
+                                                   v
+   Browser / VS Code  --HTTPS--> [ reverse proxy ] --> aide container :4096
+                                                         |  entrypoint (root) -> gosu aide
+        host folders (bind mounts)                       |
+        ~/aide/.config   --> /home/aide/.config          |-- OpenCode (web UI + agent loop)
+        ~/aide/.local    --> /home/aide/.local           |-- Claude Code, git, ripgrep, ShellCheck
+        ~/aide/.cache    --> /home/aide/.cache           |-- Flutter + Dart (+ dart mcp-server)
+        ~/aide/ssh       --> /home/aide/.ssh             |-- Playwright MCP + Chromium
+        ~/aide/office    --> /home/aide/office  (root)   `-- reads rules from Office
+        ~/aide/projects  --> /home/aide/projects
+        ~/aide/sdks      --> /home/aide/sdks
+
+   GitHub: AIDE-Staff --(git pull as root at start)--> Office (read-only to aide)
+           your repos <--(git push over SSH deploy key)-- projects/NAME</code></pre>
+<ul>
+  <li><strong>Office</strong> holds the agents and skills. Every session starts there, so the same staff serves all projects. The agent cannot edit its own rules.</li>
+  <li><strong>Projects</strong> hold code only. Agents edit them by path. <code>projects/.aide</code> holds the decision log and handoffs (git-ignored).</li>
+  <li><strong>Editing the staff:</strong> edit the source clone <code>projects/AIDE-Staff</code>, merge fast-forward only, push. Office picks it up on the next pull.</li>
+  <li><strong>Shared with a second container:</strong> a Coder container on the same host can mount the same <code>projects</code> and <code>sdks</code> folders. Not tested.</li>
+</ul>
+
+<h2 id="install">7. Install</h2>
+<p>Run on the Docker host as the user that owns your files (uid 1000). Cut and paste.</p>
+<pre><code># 1. Get the files and set your variables first.
+mkdir -p ~/aide-stack &amp;&amp; cd ~/aide-stack
+curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
+nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
+
+# 2. Load the variables and create the folders from them.
+set -a; . ./.env; set +a
+D=${DIR_HOME:-$HOME/aide}
+mkdir -p "$D"/{.config,.local,.cache,projects,sdks,ssh,office}
+chmod 700 "$D/ssh"
+sudo chown root:root "$D/office"    # Office is root-owned: aide reads it, cannot edit it
+
+# 3. Start
+docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose logs -f aide</code></pre>
+<p>The first start takes several minutes (Flutter download). To push to GitHub, put a deploy key in <code>$D/ssh</code>. Migrating from the old stack: <code>aide-migrate.sh --dry-run</code> first, then without the flag.</p>
+
+<h2 id="use">8. Use</h2>
+<ul>
+  <li><strong>Open</strong> <code>http://HOST:4096</code> (<a href="https://opencode.ai/docs/web/">web UI docs</a>; use HTTPS through a reverse proxy before you use a microphone, see <a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia">getUserMedia</a>). User <code>opencode</code>, your password.</li>
+  <li><strong>Work</strong> in OpenCode. Projects are in <code>/home/aide/projects/NAME</code>. Close the laptop: the session and any compile keep running on the server.</li>
+  <li><strong>Commit</strong> with the AIDE-Staff script <code>commit.sh</code>: lint gate, secret scan, commit, push, hash check. Task branches merge with <code>--ff-only</code>.</li>
+</ul>
+<h3>Update</h3>
+<pre><code>docker compose exec -u root aide git -C /home/aide/office pull --ff-only   # Office now (a restart also pulls)
+docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)</code></pre>
+<p>Watchtower pulls a new <code>aide:latest</code> on its schedule (default 04:00 daily), only for containers with the label <code>com.centurylinklabs.watchtower.enable=true</code>.</p>
+<h3>Variables</h3>
+<table>
+  <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td><code>OPENCODE_PASSWORD</code></td><td>required</td><td>Web login password (user <code>opencode</code>).</td></tr>
+  <tr><td><code>AIDE_TAG</code></td><td><code>latest</code></td><td>Pin the image: a dated tag such as <code>2026-12-16</code>.</td></tr>
+  <tr><td><code>AIDE_STAFF_REF</code></td><td><code>main</code></td><td>Office branch or tag.</td></tr>
+  <tr><td><code>FLUTTER_VERSION</code></td><td>empty</td><td>Empty = stable channel. A tag such as <code>3.50.2</code> pins it. A pinned tag cannot use <code>flutter upgrade</code>.</td></tr>
+  <tr><td><code>OPENCODE_PORT</code>, <code>TZ</code>, <code>RESTART</code></td><td>4096, UTC, unless-stopped</td><td>Port on the host, time zone, restart policy.</td></tr>
+  <tr><td><code>AIDE_HOME</code>, <code>XDG_*</code></td><td><code>/home/aide</code> and below</td><td>Home inside the container.</td></tr>
+  <tr><td><code>DIR_HOME</code>, <code>DIR_CONFIG</code>, <code>DIR_LOCAL</code>, <code>DIR_CACHE</code>, <code>DIR_OFFICE</code>, <code>DIR_PROJECTS</code>, <code>DIR_SDKS</code>, <code>DIR_SSH</code></td><td><code>~/aide</code> and <code>~/aide/NAME</code></td><td>Host folders. Each can be overridden.</td></tr>
+  <tr><td><code>WATCHTOWER_IMAGE</code>, <code>WATCHTOWER_SCHEDULE</code></td><td>fork <code>:latest</code>, <code>0 0 4 * * *</code></td><td>Updater image and 6-field cron.</td></tr>
+  <tr><td><code>LLAMA_PORT</code>, <code>LLAMA_API_KEY</code>, <code>DIR_MODELS</code></td><td>8080, empty, <code>~/aide/models</code></td><td>Optional model server: <code>docker compose --profile llama up -d</code>.</td></tr>
+</table>
+
+<h2 id="status">9. Status</h2>
+<h3><span class="badge ok">Verified</span></h3>
+<ul>
+  <li>CI built the image on every push I checked (GitHub Actions API, <code>conclusion: success</code>, <a href="https://github.com/Uuugh/AIDE/actions/runs/49607031686">example run</a>). So the install commands for OpenCode (npm), Claude Code (apt), Playwright and <code>gosu</code> work on <code>debian:13-slim</code> at build time.</li>
+  <li>The image is public at <code>ghcr.io/uuugh/aide</code>, tags <code>latest</code>, <code>2026-12-15</code>, <code>2026-12-16</code> (registry tag list read without login).</li>
+  <li>Entrypoint and migration script: <code>sh -n</code> and ShellCheck clean. YAML and JSON files parse.</li>
+  <li><code>aide-migrate.sh</code>: tested in a scratch fixture (dry run, real run, second run, bad options).</li>
+  <li>The Watchtower fork image exists on ghcr.io with a <code>latest</code> tag.</li>
+  <li>Every link in this report returned HTTP 200 when checked on 2026-12-16, except the <code>.env</code> file link, which works once the file is pushed.</li>
+</ul>
+<h3><span class="badge warn">Not verified</span></h3>
+<ul>
+  <li><strong>Nothing has run.</strong> The container has not been started. OpenCode serving on 4096, Claude Code, Flutter install and upgrade, Playwright, <code>dart mcp-server</code> and git push are all untested at runtime.</li>
+  <li>Compose: <code>~</code> inside a default value, nested defaults, a home mount with sub-mounts on top, and <code>XDG_*</code> surviving <code>gosu</code>.</li>
+  <li>OpenCode with <code>working_dir</code> in a root-owned, read-only Office.</li>
+  <li>Renovate regex for <code>ARG</code> lines, and Watchtower's label and schedule behavior.</li>
+  <li>The Office clone (public repo, no login) and the pull at start.</li>
+  <li>The scripts in AIDE-Staff still use <code>/workspace</code> paths. They need a state-folder variable pointing at <code>projects/.aide</code>.</li>
+</ul>
+<h3><span class="badge bad">Not in this build</span></h3>
+<ul>
+  <li>Voice dictation. Research found no built-in OpenCode dictation. The closest option is the OpenCodeVoice userscript with a <code>whisper.cpp</code> server behind HTTPS. Not built.</li>
+  <li><code>ttyd</code> (TUI in a browser) and OpenCode Desktop. Desktop can connect to the remote server from your computer, so it does not need to run in the container.</li>
+  <li>The Whisper service from the old stack. The Claude login now lives in <code>$D/.claude</code>, inside the home mount.</li>
+</ul>
+
+<h2 id="files">10. The files</h2>
+<p>These blocks are copied from the repository by <code>scripts/update-report.py</code>. Do not edit them here. Edit the file, run the script, and commit both.</p>
+<h3><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile">Dockerfile</a></h3>
+<!--src:Dockerfile--><pre><code># AIDE dev container: OpenCode + Claude Code + Flutter/Dart + Playwright + git.
+# Builds in CI (checked 2026-12-16). Not run yet.
+# Every version is an ARG so Renovate can bump it and CI can rebuild.
+FROM debian:13-slim
+
+# renovate: datasource=npm depName=@opencode/cli
+ARG OPENCODE_VERSION=2.5.1
+# Flutter is NOT in the image: the entrypoint clones it into the sdks mount.
+# FLUTTER_VERSION (env, optional): empty = stable channel, or a tag such as 3.50.2.
+# renovate: datasource=npm depName=@playwright/mcp
+ARG PLAYWRIGHT_MCP_VERSION=0.0.87
+# renovate: datasource=npm depName=playwright
+ARG PLAYWRIGHT_VERSION=1.60.0
+# Claude Code comes from the signed apt repo. Empty = newest "stable" build.
+ARG CLAUDE_CODE_VERSION=
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
+    USE_BUILTIN_RIPGREP=0
+
+# Base tools. Flutter needs: curl git unzip xz-utils zip libglu1-mesa.
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends \
+      bash ca-certificates curl gnupg git openssh-client \
+      nodejs npm python3 python3-pip python3-yaml \
+      gosu ripgrep shellcheck unzip xz-utils zip libglu1-mesa \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+# Claude Code: official apt repo.
+RUN install -d -m 0755 /etc/apt/keyrings \
+ &amp;&amp; curl -fsSL https://downloads.claude.ai/keys/claude-code.asc -o /etc/apt/keyrings/claude-code.asc \
+ &amp;&amp; echo "deb [signed-by=/etc/apt/keyrings/claude-code.asc] https://downloads.claude.ai/claude-code/apt/stable stable main" \
+      &gt; /etc/apt/sources.list.d/claude-code.list \
+ &amp;&amp; apt-get update \
+ &amp;&amp; if [ -n "$CLAUDE_CODE_VERSION" ]; then apt-get install -y claude-code="${CLAUDE_CODE_VERSION}"; \
+    else apt-get install -y claude-code; fi \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+# OpenCode, pinned.
+RUN npm install -g "@opencode/cli@${OPENCODE_VERSION}"
+
+
+# Playwright + Chromium and its OS libraries. Keep PLAYWRIGHT_VERSION in step with the MCP package.
+RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
+ &amp;&amp; playwright install --with-deps chromium \
+ &amp;&amp; chmod -R a+rX /opt/playwright
+
+# User aide: uid 1000, gid 100 (group "users" exists in Debian).
+# The image starts as root; the entrypoint drops to aide with gosu.
+RUN useradd -m -u 1000 -g 100 -s /bin/bash aide \
+ &amp;&amp; mkdir -p /home/aide/office /home/aide/sdks /home/aide/projects \
+ &amp;&amp; chown aide:users /home/aide/sdks /home/aide/projects
+# The entrypoint sets FLUTTER_HOME and PATH from AIDE_HOME.
+RUN git config --system --add safe.directory '*'
+
+COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
+RUN chmod 755 /usr/local/bin/aide-entrypoint.sh
+
+WORKDIR /home/aide/office
+EXPOSE 4096
+ENTRYPOINT ["/usr/local/bin/aide-entrypoint.sh"]
+CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]</code></pre><!--/src:Dockerfile-->
+<h3><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml">compose.yaml</a></h3>
+<!--src:compose.yaml--><pre><code># AIDE server stack. Compose only pulls images: CI builds them.
+# DRAFT: not run yet. Layout: docs/layout.md.
+# Host folders default to ~/aide/... Every path can be overridden in .env (DIR_*).
+# office is owned by root, mode 755: aide reads it and cannot edit it.
+services:
+  aide:
+    container_name: aide
+    image: ghcr.io/uuugh/aide:${AIDE_TAG:-latest}
+    stdin_open: true
+    tty: true
+    working_dir: ${AIDE_HOME:-/home/aide}/office
+    environment:
+      TZ: ${TZ:-UTC}
+      HOME: ${AIDE_HOME:-/home/aide}
+      XDG_CONFIG_HOME: ${XDG_CONFIG_HOME:-${AIDE_HOME:-/home/aide}/.config}
+      XDG_DATA_HOME: ${XDG_DATA_HOME:-${AIDE_HOME:-/home/aide}/.local/share}
+      XDG_STATE_HOME: ${XDG_STATE_HOME:-${AIDE_HOME:-/home/aide}/.local/state}
+      XDG_CACHE_HOME: ${XDG_CACHE_HOME:-${AIDE_HOME:-/home/aide}/.cache}
+      AIDE_HOME: ${AIDE_HOME:-/home/aide}
+      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD}
+      AIDE_STAFF_REF: ${AIDE_STAFF_REF:-main}
+      # Optional. Empty = Flutter stable channel. A tag such as 3.50.2 pins it.
+      FLUTTER_VERSION: ${FLUTTER_VERSION:-}
+    ports:
+      - ${OPENCODE_PORT:-4096}:4096
+    volumes:
+      - ${DIR_HOME:-~/aide}:${AIDE_HOME:-/home/aide}
+      - ${DIR_CONFIG:-${DIR_HOME:-~/aide}/.config}:${AIDE_HOME:-/home/aide}/.config
+      - ${DIR_LOCAL:-${DIR_HOME:-~/aide}/.local}:${AIDE_HOME:-/home/aide}/.local
+      - ${DIR_CACHE:-${DIR_HOME:-~/aide}/.cache}:${AIDE_HOME:-/home/aide}/.cache
+      - ${DIR_OFFICE:-${DIR_HOME:-~/aide}/office}:${AIDE_HOME:-/home/aide}/office
+      - ${DIR_PROJECTS:-${DIR_HOME:-~/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
+      - ${DIR_SDKS:-${DIR_HOME:-~/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
+      - ${DIR_SSH:-${DIR_HOME:-~/aide}/ssh}:${AIDE_HOME:-/home/aide}/.ssh
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    restart: ${RESTART:-unless-stopped}
+
+  # Optional local model server. Start it with: docker compose --profile llama up -d
+  llama_cpp:
+    container_name: llama_cpp
+    profiles: ["llama"]
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    devices:
+      - /dev/dri:/dev/dri
+    ipc: host
+    command: &gt;
+      --models-dir /models --models-max 1 --models-preset /models/models.ini
+      --host 0.0.0.0 --port ${LLAMA_PORT:-8080} --api-key ${LLAMA_API_KEY:-}
+      --n-gpu-layers 999 --flash-attn on --ctx-size 8192 --jinja
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "curl -fsS http://127.0.0.1:${LLAMA_PORT:-8080}/health &gt;/dev/null || exit 1"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    ports:
+      - ${LLAMA_PORT:-8080}:${LLAMA_PORT:-8080}
+    environment:
+      - UID=${PUID:-1000}
+      - GID=${GUID:-100}
+      - TZ=${TZ:-UTC}
+      - HF_HUB_CACHE=/models
+    volumes:
+      - ${DIR_MODELS:-${DIR_HOME:-~/aide}/models}:/models
+    restart: ${RESTART:-unless-stopped}
+
+  # Watchtower: only containers labelled watchtower.enable=true are updated.
+  # Image and schedule come from .env (WATCHTOWER_IMAGE). Tag latest exists, checked 2026-12-15.
+  watchtower:
+    container_name: watchtower
+    image: ${WATCHTOWER_IMAGE:-ghcr.io/nicholas-fedor/watchtower:latest}
+    environment:
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=${WATCHTOWER_SCHEDULE:-0 0 4 * * *}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: ${RESTART:-unless-stopped}</code></pre><!--/src:compose.yaml-->
+<h3><a href="https://github.com/Uuugh/AIDE/blob/main/.env">.env</a></h3>
+<!--src:.env--><pre><code># Put this file next to compose.yaml. Set your own values. Do not commit your real password.
+
+# --- Required ---
+# Web login. User is "opencode". Change it.
+OPENCODE_PASSWORD=change-me
+
+# --- Optional (the default is in brackets) ---
+# Time zone [UTC]
+TZ=America/New_York
+# Host port [4096]
+# OPENCODE_PORT=4096
+# Image tag: latest, or a dated tag such as 2026-12-15 to pin [latest]
+# AIDE_TAG=latest
+# Office (AIDE-Staff) branch or tag [main]
+# AIDE_STAFF_REF=main
+# [unless-stopped]
+# RESTART=unless-stopped
+
+# --- Optional SDK versions. Empty means newest ---
+# Flutter: empty = stable channel (flutter upgrade works). A tag such as 3.50.2 pins it.
+# FLUTTER_VERSION=
+
+# --- Optional: home folder inside the container [/home/aide] ---
+# AIDE_HOME=
+# XDG_CONFIG_HOME=   # [$AIDE_HOME/.config]
+# XDG_DATA_HOME=     # [$AIDE_HOME/.local/share]
+# XDG_STATE_HOME=    # [$AIDE_HOME/.local/state]
+# XDG_CACHE_HOME=    # [$AIDE_HOME/.cache]
+
+# --- Optional: host folders [~/aide and ~/aide/NAME] ---
+# DIR_HOME=
+# DIR_CONFIG=
+# DIR_LOCAL=
+# DIR_CACHE=
+# DIR_OFFICE=
+# DIR_PROJECTS=
+# DIR_SDKS=
+# DIR_SSH=
+# DIR_MODELS=
+
+# --- Optional: Watchtower ---
+# WATCHTOWER_IMAGE=ghcr.io/nicholas-fedor/watchtower:latest
+# 6-field cron [04:00 daily]
+# WATCHTOWER_SCHEDULE=0 0 4 * * *
+
+# --- Optional: local model server (docker compose --profile llama up -d) ---
+# LLAMA_PORT=8080
+# LLAMA_API_KEY=</code></pre><!--/src:.env-->
+<h3><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh">aide-entrypoint.sh</a></h3>
+<!--src:aide-entrypoint.sh--><pre><code>#!/bin/sh
+# shellcheck disable=SC2015
+# AIDE entrypoint. Starts as root, prepares the mounts, pulls Office, then runs the command as aide.
+# DRAFT: not run yet. Layout: docs/layout.md.
+set -eu
+
+AIDE_HOME=${AIDE_HOME:-/home/aide}
+OFFICE=$AIDE_HOME/office
+STAFF_REPO=${AIDE_STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff.git}
+STAFF_REF=${AIDE_STAFF_REF:-main}
+FLUTTER_HOME=${FLUTTER_HOME:-$AIDE_HOME/sdks/flutter}
+export FLUTTER_HOME
+PATH="$FLUTTER_HOME/bin:$FLUTTER_HOME/bin/cache/dart-sdk/bin:$PATH"
+export PATH
+
+log() { printf 'aide-entrypoint: %s\n' "$*" &gt;&amp;2; }
+
+# Mount points that Docker created as root: give the top folders to aide.
+# Office is NOT in this list: root keeps it.
+for d in "$AIDE_HOME" "$AIDE_HOME/.config" "$AIDE_HOME/.local" "$AIDE_HOME/.cache" \
+         "$AIDE_HOME/sdks" "$AIDE_HOME/projects"; do
+  [ -d "$d" ] &amp;&amp; chown aide:users "$d" 2&gt;/dev/null || true
+done
+
+# Writable state: decisions and handoffs. Git-ignored, outside Office.
+gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
+
+# Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
+# A failure here never stops the container: it starts with the existing copy.
+if [ ! -d "$OFFICE/.git" ]; then
+  git clone --depth 1 --branch "$STAFF_REF" "$STAFF_REPO" "$OFFICE" \
+    || log "WARN: could not clone $STAFF_REPO ($STAFF_REF)"
+else
+  # fetch + checkout also works for a tag, where "git pull --ff-only" does not.
+  git -C "$OFFICE" fetch --depth 1 origin "$STAFF_REF" \
+    &amp;&amp; git -C "$OFFICE" checkout -q --detach FETCH_HEAD \
+    || log "WARN: could not update Office; using the existing copy"
+fi
+[ -d "$OFFICE" ] &amp;&amp; chmod -R go-w "$OFFICE" 2&gt;/dev/null || true
+
+# Flutter SDK: installed once into the sdks mount. FLUTTER_VERSION is optional:
+# empty = the stable channel (flutter upgrade works), a tag = pinned (upgrade does not work).
+if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
+  FLUTTER_REF=${FLUTTER_VERSION:-stable}
+  log "installing Flutter $FLUTTER_REF into $FLUTTER_HOME"
+  gosu aide git clone --depth 1 --branch "$FLUTTER_REF" \
+    https://github.com/flutter/flutter.git "$FLUTTER_HOME" \
+    &amp;&amp; gosu aide flutter --version &gt;/dev/null \
+    || log "WARN: Flutter install failed"
+fi
+
+exec gosu aide "$@"</code></pre><!--/src:aide-entrypoint.sh-->
+
+<h2>11. Next steps</h2>
+<ol>
+  <li>Run <code>aide-migrate.sh --dry-run</code> on the host and check the output, then run it for real.</li>
+  <li>Install with the steps above, and read <code>docker compose logs aide</code>. Fix what breaks.</li>
+  <li>Add the state-folder variable to the AIDE-Staff scripts.</li>
+</ol>
+
+<h2 id="sources">12. Sources</h2>
+<p>Every source used in this report, with what it supports.</p>
+<table>
+  <tr><th>Source</th><th>Supports</th></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE">Uuugh/AIDE</a>, <a href="https://github.com/Uuugh/AIDE/actions/runs/49607031686">first CI run</a></td><td>The build files and the CI result.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE-Staff">Uuugh/AIDE-Staff</a></td><td>Office: the agents and skills.</td></tr>
+  <tr><td><a href="https://github.com/anomalyco/opencode">anomalyco/opencode</a>, <a href="https://registry.npmjs.org/@opencode%2fcli">npm @opencode/cli</a>, <a href="https://opencode.ai/docs/web/">web UI docs</a></td><td>OpenCode version, install method, <code>opencode serve</code> and Basic auth.</td></tr>
+  <tr><td><a href="https://code.claude.com/docs/en/setup.md">Claude Code setup</a>, <a href="https://downloads.claude.ai/claude-code/apt/stable/dists/stable/main/binary-amd64/Packages">apt package index</a></td><td>The signed apt repo and its versions.</td></tr>
+  <tr><td><a href="https://docs.flutter.dev/install/manual">Flutter install</a>, <a href="https://raw.githubusercontent.com/dart-lang/ai/main/pkgs/dart_mcp_server/README.md">dart_mcp_server README</a></td><td>Flutter prerequisites on Debian; <code>dart mcp-server</code> needs Dart 3.9 or later.</td></tr>
+  <tr><td><a href="https://raw.githubusercontent.com/microsoft/playwright/main/docs/src/browsers.md">Playwright browsers</a>, <a href="https://github.com/microsoft/playwright-mcp">playwright-mcp</a></td><td>Chromium install with OS libraries; MCP over HTTP.</td></tr>
+  <tr><td><a href="https://watchtower.nickfedor.com/v1.25.0/getting-started/container-selection/">Watchtower fork docs</a>, <a href="https://github.com/containrrr/watchtower">archived original</a></td><td>Maintenance status and the label-gated updates.</td></tr>
+  <tr><td><a href="https://docs.renovatebot.com/modules/manager/regex/">Renovate regex manager</a></td><td>Version bumps for <code>ARG</code> lines (untested here).</td></tr>
+  <tr><td><a href="https://github.com/slaid098/OpenCodeVoice">OpenCodeVoice</a>, <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>, <a href="https://github.com/rhasspy/wyoming-faster-whisper">wyoming-faster-whisper</a></td><td>The voice options that are not in this build.</td></tr>
+  <tr><td><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia">MDN getUserMedia</a></td><td>The microphone needs HTTPS or localhost.</td></tr>
+  <tr><td><a href="https://hub.docker.com/_/debian">Debian on Docker Hub</a>, <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></td><td>Base image; the optional model server.</td></tr>
+</table>
+
+<footer>AIDE is licensed under the PolyForm Shield License 1.0.0 (source-available, not open source). Third-party notices: <code>THIRD-PARTY-LICENSES.md</code>.</footer>
+</main>
+</body>
+</html>

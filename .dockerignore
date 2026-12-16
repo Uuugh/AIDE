@@ -5,3 +5,5 @@ compose.yaml
 renovate.json
 *.md
 LICENSE
+.env
+scripts

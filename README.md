@@ -12,7 +12,7 @@ Run on the Docker host as the user that owns your files (uid 1000). Cut and past
 # 1. Get the files and set your variables first.
 mkdir -p ~/aide-stack && cd ~/aide-stack
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
-curl -fsSL https://raw.githubusercontent.com/Uuugh/AIDE/main/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
 nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
 
 # 2. Load the variables and create the folders from them.
@@ -40,6 +40,10 @@ docker compose exec aide flutter upgrade                                   # Flu
 ```
 
 Watchtower updates the image by itself. To pin versions, set `AIDE_TAG`, `AIDE_STAFF_REF` or `FLUTTER_VERSION` in `.env`.
+
+## Report
+
+[docs/report.html](docs/report.html) describes what was built, how it runs, and how to install and use it. It embeds the Dockerfile, compose.yaml, .env and entrypoint. After you change any of them, run `python3 scripts/update-report.py` and commit the result. CI fails if the report is stale.
 
 ## License
 
