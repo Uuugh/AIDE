@@ -10,17 +10,20 @@ Run on the Docker host as the user that owns your files (uid 1000). Cut and past
 
 ```sh
 # 1. Get the files and set your variables first.
-mkdir -p ~/aide-stack && cd ~/aide-stack
+mkdir -p ~/aide_stack && cd ~/aide_stack
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
 nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
 
-# 2. Load the variables and create the folders from them.
+# 2. Load the variables, then create each folder from its variable. Your edits in .env count.
 set -a; . ./.env; set +a
 D=${DIR_HOME:-$HOME/aide}
-mkdir -p "$D"/{.config,.local,.cache,projects,sdks,.ssh,office}
-chmod 700 "$D/.ssh"
-sudo chown root:root "$D/office"    # Office is root-owned: aide reads it and cannot edit it
+for dir in "${DIR_CONFIG:-$D/.config}" "${DIR_LOCAL:-$D/.local}" "${DIR_CACHE:-$D/.cache}" \
+           "${DIR_OFFICE:-$D/office}" "${DIR_PROJECTS:-$D/projects}" "${DIR_SDKS:-$D/sdks}" "${DIR_SSH:-$D/.ssh}"; do
+  mkdir -p "$dir"
+done
+chmod 700 "${DIR_SSH:-$D/.ssh}"
+sudo chown root:root "${DIR_OFFICE:-$D/office}"    # Office is root-owned: aide reads it and cannot edit it
 
 # 3. Start
 docker compose pull && docker compose up -d && docker compose logs -f aide
@@ -29,7 +32,7 @@ docker compose pull && docker compose up -d && docker compose logs -f aide
 grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='docker exec -u root aide aide-office-update'" | sudo tee -a /etc/bash.bashrc >/dev/null
 ```
 
-This is the default layout. If you set `DIR_CONFIG`, `DIR_SSH` or another `DIR_*`, create that folder instead. The folders must be owned by uid 1000, except `office`. The layout is in [docs/layout.md](docs/layout.md).
+The folders must be owned by uid 1000, the user who runs these steps. Only `office` is root-owned. The layout is in [docs/layout.md](docs/layout.md).
 
 Open `http://HOST:4096`. User `opencode`, your password. First start takes several minutes (Flutter download).
 

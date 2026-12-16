@@ -63,7 +63,7 @@
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh"><code>aide-office-update.sh</code></a> (<!--n:aide-office-update.sh-->59<!--/n:aide-office-update.sh--> lines)</td><td>Installed as <code>aide-office-update</code>. Clones or updates Office from <code>STAFF_REPO</code> at <code>STAFF_REPO_VERSION</code>. Runs at start and on demand.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->62<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->83<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->50<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/.env"><code>.env</code></a> (<!--n:.env-->51<!--/n:.env--> lines)</td><td>Variables, committed with placeholder values. Only <code>OPENCODE_PASSWORD</code> is required. Everything else has a default and is commented out.</td></tr>
   <tr><td><code>.github/workflows/build.yml</code></td><td>CI: builds and pushes the image on every push to <code>main</code>, weekly, and on demand.</td></tr>
   <tr><td><code>renovate.json</code></td><td>Opens a pull request when a pinned version has a new release.</td></tr>
   <tr><td><code>scripts/update-report.py</code>, <code>docs/report.html</code></td><td>This report, and the script that refreshes its embedded files. CI fails the <code>report</code> job when the report is stale.</td></tr>
@@ -153,17 +153,20 @@
 <h2 id="install">7. Install</h2>
 <p>Run on the Docker host as the user that owns your files (uid 1000). Cut and paste.</p>
 <pre><code># 1. Get the files and set your variables first.
-mkdir -p ~/aide-stack &amp;&amp; cd ~/aide-stack
+mkdir -p ~/aide_stack &amp;&amp; cd ~/aide_stack
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/compose.yaml
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/.env
 nano .env    # set OPENCODE_PASSWORD; change any DIR_* you want
 
-# 2. Load the variables and create the folders from them.
+# 2. Load the variables, then create each folder from its variable. Your edits in .env count.
 set -a; . ./.env; set +a
 D=${DIR_HOME:-$HOME/aide}
-mkdir -p "$D"/{.config,.local,.cache,projects,sdks,.ssh,office}
-chmod 700 "$D/.ssh"
-sudo chown root:root "$D/office"    # Office is root-owned: aide reads it, cannot edit it
+for dir in "${DIR_CONFIG:-$D/.config}" "${DIR_LOCAL:-$D/.local}" "${DIR_CACHE:-$D/.cache}" \
+           "${DIR_OFFICE:-$D/office}" "${DIR_PROJECTS:-$D/projects}" "${DIR_SDKS:-$D/sdks}" "${DIR_SSH:-$D/.ssh}"; do
+  mkdir -p "$dir"
+done
+chmod 700 "${DIR_SSH:-$D/.ssh}"
+sudo chown root:root "${DIR_OFFICE:-$D/office}"    # Office is root-owned: aide reads it and cannot edit it
 
 # 3. Start
 docker compose pull &amp;&amp; docker compose up -d &amp;&amp; docker compose logs -f aide
@@ -410,6 +413,7 @@ TZ=America/New_York
 # XDG_CACHE_HOME=    # [$AIDE_HOME/.cache]
 
 # --- Optional: host folders [~/aide and ~/aide/NAME] ---
+# Use full paths (/srv/aide), not ~. The install steps create each folder you set here.
 # DIR_HOME=
 # DIR_CONFIG=
 # DIR_LOCAL=
