@@ -39,7 +39,6 @@ To push to GitHub, put a deploy key in `$D/ssh`.
 
 ```sh
 aide-staff-update                                                          # Office (alias from the install step)
-docker compose exec -u root aide aide-office-update                        # the same, without the alias
 docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)
 ```
 

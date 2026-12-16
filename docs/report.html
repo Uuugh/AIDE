@@ -58,7 +58,8 @@
 <h2 id="built">2. What was built</h2>
 <table>
   <tr><th>File (in the AIDE repo)</th><th>Purpose</th></tr>
-  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->62<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/Dockerfile"><code>Dockerfile</code></a> (<!--n:Dockerfile-->65<!--/n:Dockerfile--> lines)</td><td>The image: <code>debian:13-slim</code> plus every tool, with pinned versions as <code>ARG</code> lines.</td></tr>
+  <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/etc/aide/environment.md"><code>etc/aide/environment.md</code></a> (<!--n:etc/aide/environment.md-->54<!--/n:etc/aide/environment.md--> lines), <a href="https://github.com/Uuugh/AIDE/blob/main/etc/opencode/opencode.json"><code>etc/opencode/opencode.json</code></a></td><td>Baked into the image at <code>/etc/aide/</code> and <code>/etc/opencode/</code>. The first file tells the agents the folder layout (container path and bound host folder) and the user command <code>aide-staff-update</code>. The second is OpenCode's system config: its <code>instructions</code> entry loads the first file in every session (from the OpenCode docs; not run here). Claude Code does not read it.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh"><code>aide-office-update.sh</code></a> (<!--n:aide-office-update.sh-->59<!--/n:aide-office-update.sh--> lines)</td><td>Installed as <code>aide-office-update</code>. Clones or updates Office from <code>STAFF_REPO</code> at <code>STAFF_REPO_VERSION</code>. Runs at start and on demand.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/aide-entrypoint.sh"><code>aide-entrypoint.sh</code></a> (<!--n:aide-entrypoint.sh-->62<!--/n:aide-entrypoint.sh--> lines)</td><td>Starts as root, prepares folders, pulls Office, installs Flutter once, then drops to user <code>aide</code> with <code>gosu</code>.</td></tr>
   <tr><td><a href="https://github.com/Uuugh/AIDE/blob/main/compose.yaml"><code>compose.yaml</code></a> (<!--n:compose.yaml-->83<!--/n:compose.yaml--> lines)</td><td>The server stack: <code>aide</code>, <code>watchtower</code>, and an optional <code>llama_cpp</code> profile. Only <code>image:</code>, never <code>build:</code>.</td></tr>
@@ -180,7 +181,6 @@ grep -qs aide-staff-update /etc/bash.bashrc || echo "alias aide-staff-update='do
 </ul>
 <h3>Update</h3>
 <pre><code>aide-staff-update                                                          # Office now (alias from the install step; a restart also updates it)
-docker compose exec -u root aide aide-office-update                        # the same, without the alias
 docker compose exec aide flutter upgrade                                   # Flutter (stable channel only)</code></pre>
 <p>Watchtower pulls a new <code>aide:latest</code> on its schedule (default 04:00 daily), only for containers with the label <code>com.centurylinklabs.watchtower.enable=true</code>.</p>
 <h3>Variables</h3>
@@ -284,7 +284,10 @@ RUN git config --system --add safe.directory '*'
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
 COPY aide-office-update.sh /usr/local/bin/aide-office-update
-RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update
+# The environment file for the agents, and the OpenCode system config that loads it.
+COPY etc/ /etc/
+RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update \
+ &amp;&amp; chmod -R a+rX /etc/aide /etc/opencode
 
 WORKDIR /home/aide/office
 EXPOSE 4096
@@ -488,6 +491,61 @@ flutter_sync() {
 flutter_sync || log "WARN: Flutter setup failed"
 
 exec gosu aide "$@"</code></pre><!--/src:aide-entrypoint.sh-->
+<h3><a href="https://github.com/Uuugh/AIDE/blob/main/etc/aide/environment.md">etc/aide/environment.md</a></h3>
+<!--src:etc/aide/environment.md--><pre><code># AIDE environment
+
+You run inside the `aide` container. This file says where things are and what you may change.
+It is part of the image. The paths below are the defaults. `AIDE_HOME` is the home folder (default `/home/aide`).
+
+## Who you are
+
+User `aide` (uid 1000, gid 100). Your home is `AIDE_HOME`. You are not root. There is no `sudo`.
+
+## Folders
+
+All paths are inside the container. A bound folder lives on the host and keeps its files when the container is replaced.
+
+| Container path | Bound from the host (default) | You can | Holds |
+|---|---|---|---|
+| `AIDE_HOME/office` | `~/aide/office` | read only (root owns it) | The staff: your agents, skills and rules (AIDE-Staff). Every session starts here. |
+| `AIDE_HOME/projects` | `~/aide/projects` | read and write | The code. One folder per project: `projects/NAME`. |
+| `AIDE_HOME/projects/AIDE-Staff` | (inside `projects`) | read and write | The source clone of the staff. Edit the staff here, never in `office`. |
+| `AIDE_HOME/projects/.aide` | (inside `projects`) | read and write | Your state: decisions and handoffs. Not in git. |
+| `AIDE_HOME/sdks` | `~/aide/sdks` | read and write | SDKs. Flutter is in `sdks/flutter`. |
+| `AIDE_HOME/.ssh` | `~/aide/ssh` | read and write | The GitHub deploy key. Never print it. |
+| `AIDE_HOME/.config` | `~/aide/.config` | read and write | OpenCode config: `.config/opencode`. |
+| `AIDE_HOME/.local` | `~/aide/.local` | read and write | OpenCode data (`.local/share/opencode`: sessions, logs) and state (`.local/state/opencode`). |
+| `AIDE_HOME/.cache` | `~/aide/.cache` | read and write | Files that can be rebuilt. |
+| `AIDE_HOME` (the rest) | `~/aide` | read and write | Your home: `.claude`, `.gitconfig` and other dot files keep their data. |
+
+Everything else is part of the image: `/usr`, `/opt/playwright`, `/etc/aide`, `/etc/opencode`. It is replaced when the image is updated. Do not store work there. `/tmp` is lost when the container is replaced.
+
+You see container paths only. The host paths are the user's side. Use them only when you tell the user what to do.
+
+## Tools in the image
+
+OpenCode, Claude Code, git, ripgrep, ShellCheck, Node, Python 3, an SSH client, Playwright with Chromium, and the Flutter and Dart tools (the SDK itself is in `sdks/flutter`).
+
+## Rules for these folders
+
+- Put code in `projects/NAME`. Put no agent files in a project.
+- Put decisions and handoffs in `projects/.aide`. Never in `office`.
+- To change the staff: edit `projects/AIDE-Staff`, commit, merge fast-forward only, push. Then tell the user to run `aide-staff-update`. `office` does not change until they do.
+- If `projects/AIDE-Staff` is missing, ask the user to clone it. Do not clone it into `office`.
+
+## Commands for the user
+
+Run on the host, not in the container. You cannot run them: the container has no docker.
+
+| Command | What it does |
+|---|---|
+| `aide-staff-update` | Updates `office` from `STAFF_REPO` at `STAFF_REPO_VERSION`. Run it after a staff change is pushed. Same as `docker exec -u root aide aide-office-update`. |
+
+This is the only user command now. Do not name others.
+
+## Settings you can read
+
+`env` shows `AIDE_HOME`, `STAFF_REPO`, `STAFF_REPO_VERSION` and `FLUTTER_VERSION`. Do not print `OPENCODE_PASSWORD`.</code></pre><!--/src:etc/aide/environment.md-->
 <h3><a href="https://github.com/Uuugh/AIDE/blob/main/aide-office-update.sh">aide-office-update.sh</a></h3>
 <!--src:aide-office-update.sh--><pre><code>#!/bin/sh
 # Update Office (the AIDE-Staff clone) to STAFF_REPO at STAFF_REPO_VERSION.
