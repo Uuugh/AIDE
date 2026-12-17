@@ -55,7 +55,11 @@ aide-office-update || log "WARN: could not update Office; using the existing cop
 # The version is applied at every start, not only the first install.
 flutter_sync() {
   want=${FLUTTER_VERSION:-}
-  case $want in *[!A-Za-z0-9._-]*) log "WARN: bad FLUTTER_VERSION: $want"; return 0 ;; esac
+  case $want in
+    *[!A-Za-z0-9._-]*) log "WARN: bad FLUTTER_VERSION: $want"; return 0 ;;
+    none) log "FLUTTER_VERSION is none: Flutter is not installed"; return 0 ;;
+    stable|latest) want='' ;;
+  esac
   if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
     log "installing Flutter ${want:-stable} into $FLUTTER_HOME"
     gosu aide git clone --depth 1 --branch "${want:-stable}" -- \

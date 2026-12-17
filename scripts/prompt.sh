@@ -42,7 +42,7 @@ secret() {
   [[ -z $value && -s $1 ]] && return 0
   if [[ -z $value && ${4:-} == random ]]; then
     value=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
-    printf 'Your new web password (save it now): %s\n' "$value"
+    printf '  !! Your new web password (save it now): %s !!\n' "$value"
   fi
   [[ -z $value && -e $1 ]] && return 0
   if (( DRY_RUN )); then printf '[dry-run] write %s\n' "$1"; return 0; fi

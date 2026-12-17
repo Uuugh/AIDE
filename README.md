@@ -9,10 +9,10 @@ You need Docker with Compose. Run as your normal user:
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE-Office/main/install.sh
 bash install.sh
 ```
-It first asks where to build (`PATH_STACK`, your home folder by default): the stack goes in `aide_stack` there and your data in `aide`. It then goes through the settings, each with a default, and starts AIDE. **Run it again any time to change a value**; Enter keeps the current one.
+It asks in six steps, each value with a default: versions, folders, credentials, server and sandbox, then it starts AIDE. The stack goes in `~/aide_stack` and your files in `aide` inside it. **Run it again any time to change a value**; it finds the earlier install and Enter keeps each value.
 The first start takes several minutes. Then open `http://HOST:4096` and log in as `opencode` with your password.
 
-llama.cpp (needs a GPU) and whisper speech-to-text are optional and off by default. Whisper has no password, so it is reachable only from the server itself and from AIDE, at `http://whisper:8081`.
+llama.cpp (needs a GPU, on by default) and whisper speech-to-text (off by default) are optional; type `none` at their version to leave them out. Whisper has no password, so it is reachable only from the server itself and from AIDE, at `http://whisper:8081`.
 
 **Private git email.** Commits in AIDE use `GIT_USER_EMAIL` from `.env`, applied at every start. Use your GitHub noreply address, and set the same on the server itself and on your laptop:
 ```sh
@@ -53,7 +53,7 @@ Containers
 
 > **Container Access:** `rw` = read-write · `r` = read-only · `--` = not mounted
 
-Inside AIDE, `~/.ssh` and `~/models` are read-only. GitHub's host keys are in the image; for another SSH host, add its key to `.ssh/known_hosts` on the server.
+**Your keys stay on your server.** Your SSH key is made there, in `~/aide_stack/aide/.ssh`, and nothing sends it to the AIDE-Office repo. Inside AIDE, `~/.ssh` and `~/models` are read-only. The image holds GitHub's public keys, which GitHub publishes, so AIDE can confirm it is really talking to GitHub. For another SSH host, add its key to `.ssh/known_hosts` on the server.
 
 | Command | What it does |
 |---|---|

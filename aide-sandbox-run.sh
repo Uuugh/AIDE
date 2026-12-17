@@ -7,7 +7,7 @@ set -eu
 AIDE_HOME=${AIDE_HOME:-/home/aide}
 BOX=${AIDE_SANDBOX_DIR:-$AIDE_HOME/sandbox}
 KEY_FILE=${SANDBOX_KEY_FILE:-/run/secrets/sandbox_api_key}
-KEY_ENV=${SANDBOX_KEY_ENV:-ANTHROPIC_API_KEY}
+KEY_ENV=${SANDBOX_KEY_ENV:-OPENCODE_API_KEY}
 LIMIT=${SANDBOX_TIMEOUT:-900}
 AUTH=${SANDBOX_AUTH_FILE:-$AIDE_HOME/.sandbox-auth/openai.json}
 signed_in=0
@@ -42,8 +42,8 @@ if [ "$KEY_ENV" = OPENAI_CHATGPT ]; then
   # Two runs at once would spoil the sign-in.
   exec 9> "$AUTH.lock"
   flock -n 9 || die "another sandbox run is using the ChatGPT sign-in"
-else
-  [ -s "$KEY_FILE" ] || die "sandbox inactive: no key or token in sandbox_api_key (run install.sh)"
+elif [ "$KEY_ENV" != OPENCODE_API_KEY ]; then
+  [ -s "$KEY_FILE" ] || die "no key or token in the sandbox_api_key secret file"
 fi
 
 # The job may leave anything behind. Links go too: a link in out/ could point a
@@ -57,7 +57,8 @@ cleanup() {
 
 rm -rf -- "$BOX/out"
 mkdir -p "$BOX/code"
-[ "$KEY_ENV" = OPENAI_CHATGPT ] || export "$KEY_ENV=$(cat "$KEY_FILE")"
+# With no key, OpenCode uses its free models.
+if [ "$KEY_ENV" != OPENAI_CHATGPT ] && [ -s "$KEY_FILE" ]; then export "$KEY_ENV=$(cat "$KEY_FILE")"; fi
 cd "$BOX/code"
 trap cleanup EXIT
 trap 'exit 130' INT

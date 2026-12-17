@@ -1,5 +1,5 @@
 # AIDE server stack. CI builds the image; compose only pulls it. Layout: docs/layout.md.
-# PATH_STACK [~] is the base; PATH_HOME [PATH_STACK/aide] holds the data. See .env (PATH_*).
+# PATH_STACK [.] is this folder; PATH_HOME [PATH_STACK/aide] holds the data. See .env (PATH_*).
 services:
   aide:
     container_name: aide
@@ -25,16 +25,16 @@ services:
     ports:
       - ${OPENCODE_PORT:-4096}:4096
     volumes:
-      - ${PATH_HOME:-${PATH_STACK:-~}/aide}:${AIDE_HOME:-/home/aide}
-      - ${PATH_CONFIG:-${PATH_HOME:-${PATH_STACK:-~}/aide}/.config}:${AIDE_HOME:-/home/aide}/.config
-      - ${PATH_LOCAL:-${PATH_HOME:-${PATH_STACK:-~}/aide}/.local}:${AIDE_HOME:-/home/aide}/.local
-      - ${PATH_CACHE:-${PATH_HOME:-${PATH_STACK:-~}/aide}/.cache}:${AIDE_HOME:-/home/aide}/.cache
-      - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-~}/aide}/office}:${AIDE_HOME:-/home/aide}/office
-      - ${PATH_PROJECTS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
-      - ${PATH_SDKS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
-      - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-~}/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh:ro
+      - ${PATH_HOME:-${PATH_STACK:-.}/aide}:${AIDE_HOME:-/home/aide}
+      - ${PATH_CONFIG:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.config}:${AIDE_HOME:-/home/aide}/.config
+      - ${PATH_LOCAL:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.local}:${AIDE_HOME:-/home/aide}/.local
+      - ${PATH_CACHE:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.cache}:${AIDE_HOME:-/home/aide}/.cache
+      - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-.}/aide}/office}:${AIDE_HOME:-/home/aide}/office
+      - ${PATH_PROJECTS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
+      - ${PATH_SDKS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
+      - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh:ro
       # Models are written by llama.cpp and whisper, not by the agents.
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/models}:${AIDE_HOME:-/home/aide}/models:ro
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:${AIDE_HOME:-/home/aide}/models:ro
     labels:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
@@ -46,9 +46,9 @@ services:
     restart: ${RESTART:-unless-stopped}
     secrets:
       - llama_api_key
-    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    image: ghcr.io/ggml-org/llama.cpp:${LLAMA_VERSION:-server-vulkan}
     devices:
-      - /dev/dri:/dev/dri
+      - ${LLAMA_DEVICE:-/dev/dri}:${LLAMA_DEVICE:-/dev/dri}
     ipc: host
     command: >
       --models-dir /models --models-max 1 --models-preset /models/models.ini
@@ -70,8 +70,7 @@ services:
       - TZ=${TZ:-UTC}
       - HF_HUB_CACHE=/models
     volumes:
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/models}:/models
-    restart: ${RESTART:-unless-stopped}
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
 
 # A second, throwaway AIDE to try third-party skills: aide-sandbox. New container on every run.
 # No SSH key, projects, config, data or web password. It has network, so give it a capped API key.
@@ -84,14 +83,14 @@ services:
     environment:
       TZ: ${TZ:-UTC}
       HOME: /home/aide
-      SANDBOX_KEY_ENV: ${SANDBOX_KEY_ENV:-ANTHROPIC_API_KEY}
+      SANDBOX_KEY_ENV: ${SANDBOX_KEY_ENV:-OPENCODE_API_KEY}
       SANDBOX_MODEL: ${SANDBOX_MODEL:-}
       SANDBOX_TIMEOUT: ${SANDBOX_TIMEOUT:-900}
     secrets:
       - sandbox_api_key
     volumes:
-      - ${PATH_SANDBOX:-${PATH_HOME:-${PATH_STACK:-~}/aide}/sandbox}:/home/aide/sandbox
-      - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-~}/aide}/office}:/home/aide/office:ro
+      - ${PATH_SANDBOX:-${PATH_HOME:-${PATH_STACK:-.}/aide}/sandbox}:/home/aide/sandbox
+      - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-.}/aide}/office}:/home/aide/office:ro
       - ${PATH_SECRETS:-./.secrets}/sandbox_auth:/home/aide/.sandbox-auth
     networks:
       - sandbox
@@ -105,7 +104,7 @@ services:
   whisper:
     container_name: whisper
     profiles: ["whisper"]
-    image: ghcr.io/ggml-org/whisper.cpp:main
+    image: ghcr.io/ggml-org/whisper.cpp:${WHISPER_VERSION:-main}
     restart: ${RESTART:-unless-stopped}
     # The image runs one shell string. The model is downloaded once, into PATH_MODELS.
     command:
@@ -118,11 +117,12 @@ services:
     environment:
       - TZ=${TZ:-UTC}
     volumes:
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/models}:/models
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
 
 # Updates only containers labelled watchtower.enable=true.
   watchtower:
     container_name: watchtower
+    profiles: ["watchtower"]
     image: ghcr.io/nicholas-fedor/watchtower:${WATCHTOWER_VERSION:-latest}
     environment:
       - TZ=${TZ:-UTC}

@@ -20,13 +20,17 @@ box() {
   local -a lines=()
   while IFS= read -r line; do
     lines+=("$line")
-    if (( ${#line} > width )); then width=${#line}; fi
+    if [[ $line != !* ]] && (( ${#line} > width )); then width=${#line}; fi
   done
   printf -v stars '%*s' "$((width + 4))" ''
   stars=${stars// /*}
   # box '' leaves out the blank line above the box.
   printf '%s%s\n' "${1-$'\n'}" "$stars"
-  for line in "${lines[@]}"; do printf '* %-*s *\n' "$width" "$line"; done
+  # A line that starts with ! is printed bare, without stars, so that it can be copied.
+  for line in "${lines[@]}"; do
+    if [[ $line == !* ]]; then printf '%s\n' "${line#!}"
+    else printf '* %-*s *\n' "$width" "$line"; fi
+  done
   printf '%s\n' "$stars"
 }
 
