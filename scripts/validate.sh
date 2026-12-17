@@ -46,6 +46,7 @@ valid_answer() {
   case $key in
     PATH_SECRETS) [[ $value == /* || $value == ./* ]] || problem="must start with / or ./" ;;
     PATH_*) [[ $value == /* ]] || problem="must be a full path, starting with /" ;;
+    INSTALL_*) [[ $value == yes || $value == no ]] || problem="must be yes or no" ;;
     *_PORT) valid_port "$value" || problem="must be a number from 1 to 65535" ;;
     WATCHTOWER_SCHEDULE) valid_schedule "$value" || problem="must be six crontab fields, each in range" ;;
   esac

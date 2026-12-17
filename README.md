@@ -12,6 +12,8 @@ bash install.sh
 It first asks where to build (`PATH_STACK`, your home folder by default): the stack goes in `aide_stack` there and your data in `aide`. It then goes through the settings, each with a default, and starts AIDE. **Run it again any time to change a value**; Enter keeps the current one.
 The first start takes several minutes. Then open `http://HOST:4096` and log in as `opencode` with your password.
 
+llama.cpp (needs a GPU) and whisper speech-to-text are optional and off by default. Whisper has no password, so it is reachable only from the server itself and from AIDE, at `http://whisper:8081`.
+
 | Command | What it does |
 |---|---|
 | `aide-cli` | OpenCode in the terminal |

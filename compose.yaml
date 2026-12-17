@@ -37,10 +37,11 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
 
-# Optional: docker compose --profile llama up -d
+# Optional, off unless COMPOSE_PROFILES in .env names it (install.sh sets that).
   llama_cpp:
     container_name: llama_cpp
     profiles: ["llama"]
+    restart: ${RESTART:-unless-stopped}
     secrets:
       - llama_api_key
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan
@@ -97,6 +98,25 @@ services:
     mem_limit: ${SANDBOX_MEMORY:-4g}
     cpus: ${SANDBOX_CPUS:-2}
     pids_limit: 512
+
+# Speech to text, on the CPU. It has no password, so only this computer and AIDE reach it.
+  whisper:
+    container_name: whisper
+    profiles: ["whisper"]
+    image: ghcr.io/ggml-org/whisper.cpp:main
+    restart: ${RESTART:-unless-stopped}
+    # The image runs one shell string. The model is downloaded once, into PATH_MODELS.
+    command:
+      - >-
+        /app/models/download-ggml-model.sh ${WHISPER_MODEL:-base.en} /models &&
+        exec whisper-server --host 0.0.0.0 --port ${WHISPER_PORT:-8081}
+        -m /models/ggml-${WHISPER_MODEL:-base.en}.bin
+    ports:
+      - 127.0.0.1:${WHISPER_PORT:-8081}:${WHISPER_PORT:-8081}
+    environment:
+      - TZ=${TZ:-UTC}
+    volumes:
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/models}:/models
 
 # Updates only containers labelled watchtower.enable=true.
   watchtower:

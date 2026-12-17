@@ -1,4 +1,5 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["/etc/aide/environment.md"]
+  "instructions": ["/etc/aide/environment.md"],
+  "experimental": { "artifacts": true }
 }

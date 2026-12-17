@@ -184,7 +184,10 @@ XDG_CACHE_HOME|$AIDE_HOME/.cache|cache inside AIDE
 WATCHTOWER_VERSION|latest|Watchtower Version
 WATCHTOWER_SCHEDULE|0 0 4 * * *|Watchtower update sched
 #Local model (optional)
+INSTALL_LLAMA|no|install llama.cpp
 LLAMA_PORT|8080|Local (llama) port
+INSTALL_WHISPER|no|install whisper
+WHISPER_PORT|8081|whisper port
 #Sandbox
 SANDBOX_MODEL|OpenCode default|sandbox model
 SANDBOX_TIMEOUT|900|seconds per sandbox run
@@ -212,6 +215,11 @@ lookup() {
 ask_one() {
   local key def help value='' current shown prompt
   IFS='|' read -r key def help <<<"$1"
+  # A port is asked only for a server that gets installed.
+  case $key in
+    LLAMA_PORT) [[ $(env_get INSTALL_LLAMA) == yes ]] || return 0 ;;
+    WHISPER_PORT) [[ $(env_get INSTALL_WHISPER) == yes ]] || return 0 ;;
+  esac
   lookup "$key" "$def"
   printf -v prompt '  %-*s (%s) [%s]: ' "$width" "$help" "$key" "$shown"
   if [[ $key == WATCHTOWER_SCHEDULE ]]; then
@@ -481,8 +489,14 @@ main() {
     fi
   fi
 
-  local data
+  local data profiles=''
   data=$(env_get PATH_HOME); data=${data:-$BASE/aide}
+  if [[ $(env_get INSTALL_LLAMA) == yes ]]; then
+    if [[ -e /dev/dri ]]; then profiles=llama
+    else echo "llama.cpp needs a GPU (/dev/dri) and none was found: not installed"; fi
+  fi
+  if [[ $(env_get INSTALL_WHISPER) == yes ]]; then profiles+=${profiles:+,}whisper; fi
+  env_set COMPOSE_PROFILES "${profiles:-none}"
 
   step "Set up and start"
   echo "Creating folders"
@@ -498,6 +512,13 @@ main() {
     fi
     if [[ $key == SSH ]]; then as_root chmod 700 "$dir"; fi
   done
+  if [[ -n $profiles ]]; then
+    dir=$(env_get PATH_MODELS); dir=${dir:-$data/models}
+    run mkdir -p -- "$dir"
+    (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$dir"
+    # llama.cpp is started with this preset file.
+    if [[ $profiles == llama* && ! -e $dir/models.ini ]]; then as_root touch "$dir/models.ini"; fi
+  fi
   (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$data"
 
   local ssh_dir
@@ -512,6 +533,9 @@ main() {
 
   if (( START )); then
     echo "Starting AIDE"
+    # Turning one off must also remove its container.
+    [[ $profiles == llama* ]] || run docker compose --profile llama rm -sf llama_cpp
+    [[ $profiles == *whisper ]] || run docker compose --profile whisper rm -sf whisper
     run docker compose pull
     chatgpt_sign_in "$after"
     # A changed password or value needs new containers. This ends running sessions.
