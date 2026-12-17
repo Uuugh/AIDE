@@ -3,7 +3,7 @@
 services:
   aide:
     container_name: aide
-    image: ghcr.io/uuugh/aide:${AIDE_VERSION:-latest}
+    image: ghcr.io/uuugh/aide-office:${AIDE_VERSION:-latest}
     stdin_open: true
     tty: true
     working_dir: ${AIDE_HOME:-/home/aide}/office
@@ -32,7 +32,9 @@ services:
       - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-~}/aide}/office}:${AIDE_HOME:-/home/aide}/office
       - ${PATH_PROJECTS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
       - ${PATH_SDKS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
-      - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-~}/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh
+      - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-~}/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh:ro
+      # Models are written by llama.cpp and whisper, not by the agents.
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-~}/aide}/models}:${AIDE_HOME:-/home/aide}/models:ro
     labels:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
@@ -76,7 +78,7 @@ services:
   sandbox:
     container_name: aide_sandbox
     profiles: ["sandbox"]
-    image: ghcr.io/uuugh/aide:${AIDE_VERSION:-latest}
+    image: ghcr.io/uuugh/aide-office:${AIDE_VERSION:-latest}
     user: "1000:100"
     entrypoint: ["/usr/local/bin/aide-sandbox-run"]
     environment:

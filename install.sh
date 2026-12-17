@@ -3,7 +3,7 @@
 # Run it again any time to change a value: Enter keeps the current one. Data is never deleted.
 set -euo pipefail
 
-RAW=https://raw.githubusercontent.com/Uuugh/AIDE/main
+RAW=https://raw.githubusercontent.com/Uuugh/AIDE-Office/main
 STACK=
 BASE=
 SOURCE=
@@ -67,7 +67,7 @@ github_key() {
   fi
   if ! as_root test -e "$dir/config"; then
     printf '%s\n' 'Host github.com' '  IdentityFile ~/.ssh/id_ed25519' '  IdentitiesOnly yes' \
-      '  StrictHostKeyChecking accept-new' | as_root tee "$dir/config" >/dev/null
+      '  StrictHostKeyChecking yes' | as_root tee "$dir/config" >/dev/null
   fi
   PUBKEY=$(as_root cat "$dir/id_ed25519.pub")
   local file
@@ -513,7 +513,7 @@ main() {
   step "Set up and start"
   echo "Creating folders"
   local key sub dir
-  for key in CONFIG:.config LOCAL:.local CACHE:.cache PROJECTS:projects SDKS:sdks SSH:.ssh SANDBOX:sandbox OFFICE:office; do
+  for key in CONFIG:.config LOCAL:.local CACHE:.cache PROJECTS:projects SDKS:sdks SSH:.ssh MODELS:models SANDBOX:sandbox OFFICE:office; do
     sub=${key#*:}; key=${key%%:*}
     dir=$(env_get "PATH_$key"); dir=${dir:-$data/$sub}
     run mkdir -p -- "$dir"

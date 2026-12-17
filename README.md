@@ -1,12 +1,12 @@
-# AIDE
+# AIDE-Office
 Ai Integrated Development Environment.
 
-AIDE is a set of shared skills, agents and scripts for AI coding assistants. It is built to work in OpenCode, Claude Code, Codex and GitHub Copilot.
+AIDE-Office (AIDE for short) is a set of shared skills, agents and scripts for AI coding assistants. It is built to work in OpenCode, Claude Code, Codex and GitHub Copilot.
 
 ## Install
 You need Docker with Compose. Run as your normal user:
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE/main/install.sh
+curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE-Office/main/install.sh
 bash install.sh
 ```
 It first asks where to build (`PATH_STACK`, your home folder by default): the stack goes in `aide_stack` there and your data in `aide`. It then goes through the settings, each with a default, and starts AIDE. **Run it again any time to change a value**; Enter keeps the current one.
@@ -18,6 +18,8 @@ llama.cpp (needs a GPU) and whisper speech-to-text are optional and off by defau
 ```sh
 git config --global user.email "ID+USERNAME@users.noreply.github.com"
 ```
+
+Inside AIDE, `~/.ssh` and `~/models` are read-only. GitHub's host keys are in the image; for another SSH host, add its key to `.ssh/known_hosts` on the server.
 
 | Command | What it does |
 |---|---|
@@ -38,8 +40,8 @@ Watchtower updates the image by itself. To pin versions, set `AIDE_VERSION`, `ST
 Only if you build the image yourself: [docs/build.md](docs/build.md).
 
 ## License
-AIDE is licensed under the PolyForm Shield License 1.0.0. See [LICENSE](LICENSE) for the full terms. It is source-available, not open source.
+AIDE-Office is licensed under the PolyForm Shield License 1.0.0. See [LICENSE](LICENSE) for the full terms. It is source-available, not open source.
 
-Required Notice: Copyright 2026 Uuugh (https://github.com/Uuugh/AIDE)
+Required Notice: Copyright 2026 Uuugh (https://github.com/Uuugh/AIDE-Office)
 
 Third-party material is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

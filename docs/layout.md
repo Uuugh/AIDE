@@ -1,4 +1,4 @@
-# AIDE layout
+# AIDE-Office layout
 The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 
 ## Three parts
