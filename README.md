@@ -1,4 +1,4 @@
-# Ai Integrated Development Environment.
+# Ai Integrated Development Environment
 
 AIDE-Office (AIDE for short) is a set of shared skills, agents and scripts for AI coding assistants. It is built to work in OpenCode, Claude Code, Codex and GitHub Copilot.
 
