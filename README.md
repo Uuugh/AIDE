@@ -36,7 +36,7 @@ git config --global user.email "ID+USERNAME@users.noreply.github.com"
     ├── .cache/                 cache                 rw
     ├── .ssh/                   GitHub key            r
     ├── office/                 agents and skills     r
-    ├── projects/               your code             rw
+    ├── projects/               deliverables & repos  rw
     ├── sdks/                   Flutter, SDKs         rw
     ├── sandbox/                sandbox jobs          rw
     └── models/                 models                r (installed if llama.cpp is selected)
