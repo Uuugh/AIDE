@@ -40,6 +40,10 @@ git_identity() {
 }
 git_identity user.name "${GIT_USER_NAME:-}"
 git_identity user.email "${GIT_USER_EMAIL:-}"
+# With a key in ~/.ssh, pushes to https://github.com/ remotes go over SSH. Clones stay on https.
+if [ -f "$AIDE_HOME/.ssh/id_ed25519" ]; then
+  git_identity url.git@github.com:.pushInsteadOf https://github.com/
+fi
 
 # Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
 # STAFF_REPO and STAFF_REPO_VERSION choose the staff. A failure never stops the container:

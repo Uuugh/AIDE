@@ -15,7 +15,7 @@ die() { printf 'aide-sandbox-run: %s\n' "$*" >&2; exit 1; }
 case $KEY_ENV in ""|[0-9]*|*[!A-Z0-9_]*) die "bad SANDBOX_KEY_ENV: $KEY_ENV" ;; esac
 case $LIMIT in ""|*[!0-9]*) die "bad SANDBOX_TIMEOUT: $LIMIT" ;; esac
 [ -s "$BOX/job.md" ] || die "no job: $BOX/job.md"
-[ -s "$KEY_FILE" ] || die "no API key in the sandbox_api_key secret file"
+[ -s "$KEY_FILE" ] || die "sandbox inactive: no key or token in sandbox_api_key (run install.sh)"
 
 # The job may leave anything behind. Links go too: a link in out/ could point a
 # later reader in aide at one of aide's own secrets.
@@ -33,11 +33,19 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-set -- run --standalone --auto
-[ -n "${SANDBOX_MODEL:-}" ] && set -- "$@" --model "$SANDBOX_MODEL"
+# A Claude subscription token works only with Claude Code; API keys run OpenCode.
+if [ "$KEY_ENV" = CLAUDE_CODE_OAUTH_TOKEN ]; then
+  agent=claude
+  set -- -p --dangerously-skip-permissions
+  [ -n "${SANDBOX_MODEL:-}" ] && set -- "$@" --model "${SANDBOX_MODEL#anthropic/}"
+else
+  agent=opencode
+  set -- run --standalone --auto
+  [ -n "${SANDBOX_MODEL:-}" ] && set -- "$@" --model "$SANDBOX_MODEL"
+fi
 log=$(mktemp)
 status=0
-timeout "$LIMIT" opencode "$@" "$(cat "$BOX/job.md")" > "$log" 2>&1 || status=$?
+timeout "$LIMIT" "$agent" "$@" "$(cat "$BOX/job.md")" > "$log" 2>&1 || status=$?
 cd "$BOX"
 # out/ is made new here, so nothing the job put there is followed.
 rm -rf -- "$BOX/out"

@@ -8,3 +8,4 @@ LICENSE
 .env
 scripts
 .secrets
+install.sh
