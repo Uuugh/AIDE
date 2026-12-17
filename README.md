@@ -18,25 +18,31 @@ llama.cpp (needs a GPU) and whisper speech-to-text are optional and off by defau
 ```sh
 git config --global user.email "ID+USERNAME@users.noreply.github.com"
 ```
-├── aide_stack/             the Docker stack    --
-│   ├── compose.yaml                            --
-│   ├── .env                                    --  (some values reach them)
-│   └── .secrets/           PATH_SECRETS        --
-│       ├── opencode_password                   r   (in their environment)
-│       ├── sandbox_api_key                     --
-│       ├── llama_api_key                       --
-│       └── sandbox_auth/                       --
-└── aide/                   PATH_HOME           rw
-    ├── .config/            settings            rw
-    ├── .local/             sessions, logs      rw
-    │   └── state/aide/     decisions, handoffs rw
-    ├── .cache/             cache               rw
-    ├── .ssh/               GitHub key          r
-    ├── office/             agents and skills   r
-    ├── projects/           your code           rw
-    ├── sdks/               Flutter, SDKs       rw
-    ├── sandbox/            sandbox jobs        rw
-    └── models/             models              r
+## Directory Structure
+
+```text
+├── aide_stack/                 the Docker stack      --
+│   ├── compose.yaml                                  --
+│   ├── .env                                          --  (some values reach them)
+│   └── .secrets/               PATH_SECRETS          --
+│       ├── opencode_password                         r   (in their environment)
+│       ├── sandbox_api_key                           --
+│       ├── llama_api_key                             --
+│       └── sandbox_auth/                             --
+└── aide/                       PATH_HOME             rw
+    ├── .config/                settings              rw
+    ├── .local/                 sessions, logs        rw
+    │   └── state/aide/         decisions, handoffs   rw
+    ├── .cache/                 cache                 rw
+    ├── .ssh/                   GitHub key            r
+    ├── office/                 agents and skills     r
+    ├── projects/               your code             rw
+    ├── sdks/                   Flutter, SDKs         rw
+    ├── sandbox/                sandbox jobs          rw
+    └── models/                 models                r
+```
+
+> **Container Access:** `rw` = read-write · `r` = read-only · `--` = not mounted
 
 Inside AIDE, `~/.ssh` and `~/models` are read-only. GitHub's host keys are in the image; for another SSH host, add its key to `.ssh/known_hosts` on the server.
 
