@@ -539,6 +539,8 @@ main() {
   github_key "$ssh_dir"
 
   echo "Adding shortcuts"
+  fetch aide-migrate.sh
+  add_alias aide-move-staff "sudo bash $PWD/aide-migrate.sh --new $data"
   add_alias aide-cli "docker exec -it -u aide aide opencode"
   add_alias aide-staff-update "docker exec -u root aide aide-office-update"
   add_alias aide-sandbox "docker compose -f $PWD/compose.yaml run --rm sandbox"
@@ -561,6 +563,7 @@ Aliases (open a new shell first):
   aide-cli           OpenCode in the terminal
   aide-staff-update  update the agents and skills
   aide-sandbox       try code you do not trust
+  aide-move-staff    copy data from an older setup: --projects DIR
 LIST
 }
 

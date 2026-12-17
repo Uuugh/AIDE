@@ -13,7 +13,7 @@ The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 - **Entrypoint:** the Debian image starts as root, pulls Office, then drops to `aide` with `gosu`. Every session starts in Office. The same staff serves all projects.
 - **Projects** are at `/home/aide/projects/NAME` and hold code only. No agent files are in them. The agents edit them by path.
 - **Editing the staff:** edit the source clone at `projects/AIDE-Staff`, merge fast-forward only, push. Office picks the change up on its next pull.
-- **Writable state:** decisions and handoffs cannot live in Office (read-only to `aide`). They go in the git-ignored `projects/.aide`.
+- **Writable state:** decisions and handoffs cannot live in Office (read-only to `aide`). They go in `.local/state/aide`, outside every git repo.
 - **Home:** `AIDE_HOME` is `/home/aide`. `.config`, `.local`, `.cache`, `.ssh`, `office`, `projects` and `sdks` are mounted from `~/aide/...` on the host.
 
 ## Host folders (install step)

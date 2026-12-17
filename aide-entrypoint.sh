@@ -30,8 +30,8 @@ for d in "$AIDE_HOME" "$AIDE_HOME/.config" "$AIDE_HOME/.local" "$AIDE_HOME/.cach
   [ -d "$d" ] && chown aide:users "$d" 2>/dev/null || true
 done
 
-# Writable state: decisions and handoffs. Git-ignored, outside Office.
-gosu aide mkdir -p "$AIDE_HOME/projects/.aide" || log "WARN: cannot create projects/.aide"
+# Writable state: decisions and handoffs. Outside Office and outside every git repo.
+gosu aide mkdir -p "$AIDE_HOME/.local/state/aide" || log "WARN: cannot create .local/state/aide"
 
 # Git identity, written to aide's ~/.gitconfig. Empty values leave it unchanged.
 git_identity() {

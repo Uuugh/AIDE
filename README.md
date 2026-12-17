@@ -27,6 +27,7 @@ Inside AIDE, `~/.ssh` and `~/models` are read-only. GitHub's host keys are in th
 | `aide-staff-update` | gets the latest agents and skills |
 | `aide-sandbox` | runs one job in a throwaway AIDE |
 | `aide-sandbox login` | signs the sandbox in to ChatGPT again |
+| `aide-move-staff --projects DIR` | copies decisions, handoffs, deliverables and repos from an older `/workspace` folder; originals stay |
 
 ## Update
 ```sh
