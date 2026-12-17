@@ -17,6 +17,7 @@ The first start takes several minutes. Then open `http://HOST:4096` and log in a
 | `aide-cli` | OpenCode in the terminal |
 | `aide-staff-update` | gets the latest agents and skills |
 | `aide-sandbox` | runs one job in a throwaway AIDE |
+| `aide-sandbox login` | signs the sandbox in to ChatGPT again |
 
 ## Update
 ```sh

@@ -9,29 +9,63 @@ BOX=${AIDE_SANDBOX_DIR:-$AIDE_HOME/sandbox}
 KEY_FILE=${SANDBOX_KEY_FILE:-/run/secrets/sandbox_api_key}
 KEY_ENV=${SANDBOX_KEY_ENV:-ANTHROPIC_API_KEY}
 LIMIT=${SANDBOX_TIMEOUT:-900}
+AUTH=${SANDBOX_AUTH_FILE:-$AIDE_HOME/.sandbox-auth/openai.json}
+signed_in=0
 
 die() { printf 'aide-sandbox-run: %s\n' "$*" >&2; exit 1; }
 
 case $KEY_ENV in ""|[0-9]*|*[!A-Z0-9_]*) die "bad SANDBOX_KEY_ENV: $KEY_ENV" ;; esac
 case $LIMIT in ""|*[!0-9]*) die "bad SANDBOX_TIMEOUT: $LIMIT" ;; esac
+
+# A ChatGPT sign-in changes each time it is renewed, so it is saved back after use.
+save_auth() {
+  new=$(mktemp "$AUTH.XXXXXX")
+  if opencode auth export openai --standalone > "$new" 2>/dev/null && grep -q refresh "$new"; then
+    mv -f -- "$new" "$AUTH"
+  else
+    rm -f -- "$new"
+    printf 'aide-sandbox-run: could not save the ChatGPT sign-in; run: aide-sandbox login\n' >&2
+    return 1
+  fi
+}
+
+if [ "${1:-}" = login ]; then
+  [ "$KEY_ENV" = OPENAI_CHATGPT ] || die "login is for a ChatGPT subscription; run install.sh"
+  opencode auth login openai --method chatgpt-token-sharing --standalone
+  save_auth
+  echo "Signed in."
+  exit 0
+fi
 [ -s "$BOX/job.md" ] || die "no job: $BOX/job.md"
-[ -s "$KEY_FILE" ] || die "sandbox inactive: no key or token in sandbox_api_key (run install.sh)"
+if [ "$KEY_ENV" = OPENAI_CHATGPT ]; then
+  [ -s "$AUTH" ] || die "not signed in to ChatGPT; run: aide-sandbox login"
+  # Two runs at once would spoil the sign-in.
+  exec 9> "$AUTH.lock"
+  flock -n 9 || die "another sandbox run is using the ChatGPT sign-in"
+else
+  [ -s "$KEY_FILE" ] || die "sandbox inactive: no key or token in sandbox_api_key (run install.sh)"
+fi
 
 # The job may leave anything behind. Links go too: a link in out/ could point a
 # later reader in aide at one of aide's own secrets.
 # shellcheck disable=SC2329  # called by the trap below
 cleanup() {
+  [ "$signed_in" = 0 ] || save_auth || true
   rm -rf -- "$BOX/code" "$BOX/job.md"
   find "$BOX" -type l -exec rm -f -- {} +
 }
 
 rm -rf -- "$BOX/out"
 mkdir -p "$BOX/code"
-export "$KEY_ENV=$(cat "$KEY_FILE")"
+[ "$KEY_ENV" = OPENAI_CHATGPT ] || export "$KEY_ENV=$(cat "$KEY_FILE")"
 cd "$BOX/code"
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+if [ "$KEY_ENV" = OPENAI_CHATGPT ]; then
+  opencode auth import --standalone "$AUTH" >/dev/null || die "cannot load the ChatGPT sign-in"
+  signed_in=1
+fi
 
 # A Claude subscription token works only with Claude Code; API keys run OpenCode.
 if [ "$KEY_ENV" = CLAUDE_CODE_OAUTH_TOKEN ]; then

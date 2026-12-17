@@ -24,91 +24,36 @@ Usage: bash install.sh [options]
   -h, --help     this text
 
 It shows the .env settings section by section, and asks about a section only if
-you want to change it. Then the web password and the sandbox API key.
+you want to change it. Then the web password and the sandbox login.
 Run it again any time to change one of them.
 Exit: 0 ok, 1 runtime problem, 2 usage error.
 EOF
 }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
-usage_error() { printf 'install: %s\n' "$*" >&2; usage >&2; exit 2; }
-say() { printf '\n== %s\n' "$*"; }
-
-run() {
-  if (( DRY_RUN )); then
-    printf '[dry-run]'; printf ' %q' "$@"; printf '\n'
+# The shared parts: from --source, or downloaded to a temporary folder.
+load_parts() {
+  local dir name
+  if [[ -n $SOURCE ]]; then
+    dir=$SOURCE/scripts
   else
-    "$@"
+    PARTS=$(mktemp -d)
+    trap 'rm -rf -- "$PARTS"' EXIT
+    dir=$PARTS
+    for name in common validate prompt; do
+      curl -fsSL -o "$dir/$name.sh" "$RAW/scripts/$name.sh" || die "cannot download scripts/$name.sh"
+    done
   fi
-}
-as_root() { if (( EUID == 0 )); then run "$@"; else run sudo "$@"; fi; }
-
-# Instructions the user needs at this point, in a box of stars.
-box() {
-  local line width=74 stars
-  local -a lines=()
-  while IFS= read -r line; do
-    lines+=("$line")
-    if (( ${#line} > width )); then width=${#line}; fi
-  done
-  printf -v stars '%*s' "$((width + 4))" ''
-  stars=${stars// /*}
-  # box '' leaves out the blank line above the box.
-  printf '%s%s\n' "${1-$'\n'}" "$stars"
-  for line in "${lines[@]}"; do printf '* %-*s *\n' "$width" "$line"; done
-  printf '%s\n' "$stars"
+  # shellcheck source=scripts/common.sh
+  source "$dir/common.sh"
+  # shellcheck source=scripts/validate.sh
+  source "$dir/validate.sh"
+  # shellcheck source=scripts/prompt.sh
+  source "$dir/prompt.sh"
 }
 
-# ask VARIABLE "Question" "default"
-ask() {
-  local reply=
-  read -r -p "$2${3:+ [$3]}: " reply || true
-  printf -v "$1" '%s' "${reply:-$3}"
-}
-
-# Value of KEY in .env, without quotes. Empty if not set.
-env_get() {
-  [[ -f .env ]] || return 0
-  sed -n "s/^$1=//p" .env | tail -n 1 | sed 's/[[:space:]]*#.*$//; s/^"\(.*\)"$/\1/'
-}
-
-# Set KEY in .env, replacing its commented or set line.
-env_set() {
-  local key=$1 value=$2 tmp
-  [[ -n $value ]] || return 0
-  [[ $value == "$(env_get "$key")" ]] || CHANGED=1
-  case $value in *[\"\$\`\\]*) die "$key must not contain \" \$ \` or \\" ;; esac
-  if (( DRY_RUN )); then printf '[dry-run] set %s in .env\n' "$key"; return 0; fi
-  tmp=$(mktemp ./.env.XXXXXX)
-  K=$key V=$value awk '
-    BEGIN { k = ENVIRON["K"]; line = k "=\"" ENVIRON["V"] "\"" }
-    !done && ($0 ~ "^(# )?" k "=") { print line; done = 1; next }
-    { print }
-    END { if (!done) print line }' .env > "$tmp"
-  cat "$tmp" > .env
-  rm -f -- "$tmp"
-}
-
+usage_error() { printf 'install: %s\n' "$*" >&2; usage >&2; exit 2; }
 fetch() {
   if [[ -n $SOURCE ]]; then run cp -- "$SOURCE/$1" "$1"; else run curl -fsSL -o "$1" "$RAW/$1"; fi
-}
-
-# secret FILE "Question" "default shown" [random]. Enter keeps the current value.
-secret() {
-  local value='' hint=" [$3]"
-  [[ -s $1 ]] && hint=' [keep the current one]'
-  read -r -s -p "$2$hint: " value || true
-  printf '\n'
-  [[ -z $value && -s $1 ]] && return 0
-  if [[ -z $value && ${4:-} == random ]]; then
-    value=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
-    printf 'Your new web password (save it now): %s\n' "$value"
-  fi
-  [[ -z $value && -e $1 ]] && return 0
-  if (( DRY_RUN )); then printf '[dry-run] write %s\n' "$1"; return 0; fi
-  # Remove first: an older file may belong to another user.
-  rm -f -- "$1"
-  (umask 077; printf '%s' "$value" > "$1")
-  CHANGED=1
 }
 
 # Make the GitHub SSH key once, in the folder that becomes ~/.ssh inside AIDE.
@@ -145,14 +90,6 @@ This key reaches all your repos. For one repo only, use instead:
    and check "Allow write access".
 EOF
   printf '\n%s\n' "$PUBKEY"
-}
-
-add_alias() {
-  local line="alias $1='$2'"
-  grep -qs "^alias $1=" "$BASHRC" && return 0
-  if (( DRY_RUN )); then printf '[dry-run] add to %s: %s\n' "$BASHRC" "$line"; return 0; fi
-  if [[ -w $BASHRC ]]; then printf '%s\n' "$line" >> "$BASHRC"
-  else printf '%s\n' "$line" | sudo tee -a "$BASHRC" >/dev/null; fi
 }
 
 # The steps of an install: the .env sections, then the two steps after them.
@@ -271,59 +208,6 @@ lookup() {
   esac
 }
 
-# One crontab field: numbers, *, lists, ranges and steps, within minimum and maximum.
-# From syskit (syskit_cron_field).
-valid_cron_field() {
-  local field=$1 minimum=$2 maximum=$3 part base step low high
-  local -a parts=()
-  [[ $field =~ ^[0-9*/,-]+$ && $field != ,* && $field != *, && $field != *,,* ]] || return 1
-  IFS=, read -r -a parts <<< "$field"
-  for part in "${parts[@]}"; do
-    base=$part
-    if [[ $part == */* ]]; then
-      base=${part%%/*}; step=${part#*/}
-      [[ $step =~ ^[0-9]{1,2}$ ]] && ((10#$step>=1 && 10#$step<=maximum+1)) || return 1
-    fi
-    [[ $base == '*' ]] && continue
-    if [[ $base =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]]; then
-      low=$((10#${BASH_REMATCH[1]})); high=$((10#${BASH_REMATCH[2]}))
-    elif [[ $base =~ ^[0-9]{1,2}$ ]]; then
-      low=$((10#$base)); high=$low
-    else
-      return 1
-    fi
-    ((low>=minimum && high<=maximum && low<=high)) || return 1
-  done
-}
-
-# Watchtower's six fields: second minute hour day month weekday.
-valid_schedule() {
-  local -a f=()
-  read -r -a f <<< "$1"
-  (( ${#f[@]} == 6 )) || return 1
-  valid_cron_field "${f[0]}" 0 59 && valid_cron_field "${f[1]}" 0 59 &&
-    valid_cron_field "${f[2]}" 0 23 && valid_cron_field "${f[3]}" 1 31 &&
-    valid_cron_field "${f[4]}" 1 12 && valid_cron_field "${f[5]}" 0 6
-}
-
-valid_port() { [[ $1 =~ ^[0-9]{1,5}$ ]] && ((10#$1>=1 && 10#$1<=65535)); }
-
-# Says what is wrong with an answer. Empty means "not set" and is fine.
-valid_answer() {
-  local key=$1 value=$2 problem=''
-  [[ -n $value ]] || return 0
-  case $value in *[\"\$\`\\]*) problem="must not contain \" \$ \` or \\" ;; esac
-  case $key in
-    PATH_SECRETS) ;;
-    PATH_*) [[ $value == /* ]] || problem="must be a full path, starting with /" ;;
-    *_PORT) valid_port "$value" || problem="must be a number from 1 to 65535" ;;
-    WATCHTOWER_SCHEDULE) valid_schedule "$value" || problem="must be six crontab fields, each in range" ;;
-  esac
-  [[ -z $problem ]] && return 0
-  printf '  %s %s\n' "$key" "$problem"
-  return 1
-}
-
 # Ask for one variable and save it. Enter keeps the value in [ ].
 ask_one() {
   local key def help value='' current shown prompt
@@ -339,15 +223,9 @@ The scheduler crontab has six fields, in this order (* means every one):
     0 0 */6 * * *   every 6 hours
 EOF
   fi
-  local reply more
-  while :; do
-    more=1 reply=''
-    read -r -p "$prompt" reply || more=0
-    value=${reply:-$current}
-    valid_answer "$key" "$value" && break
-    (( more )) || die "no valid answer for $key"
-  done
-  if [[ -n $reply ]]; then typed=1; fi
+  ask_valid "$prompt" "$current" valid_answer "$key"
+  value=$ANSWER
+  if [[ -n $REPLIED ]]; then typed=1; fi
   if [[ $key == PATH_HOME ]]; then data=$value; fi
   env_set "$key" "$value"
 }
@@ -381,67 +259,87 @@ clear_sandbox_key() {
   (umask 077; : > "$1")
 }
 
-# Ask how the sandbox logs in, then for the key or token. $1 is the key file.
-sandbox_login() {
-  local file=$1 reply more was=1 choice
-  if [[ -s $file ]]; then
-    was=3
-    [[ $(env_get SANDBOX_KEY_ENV) != CLAUDE_CODE_OAUTH_TOKEN ]] || was=2
-  fi
-  while :; do
-    more=1 reply=''
-    read -r -p "  sandbox login 1) none (sandbox inactive) 2) Claude subscription 3) API key [$was]: " reply || more=0
-    choice=${reply:-$was}
-    case $choice in 1|2|3) break ;; esac
-    printf '  sandbox login must be 1, 2 or 3\n'
-    (( more )) || die "no valid answer for the sandbox login"
-  done
-  # A key of one kind is never used as the other.
-  if [[ $choice == 1 || $choice != "$was" ]]; then clear_sandbox_key "$file"; fi
-  case $choice in
-    2)
-      env_set SANDBOX_KEY_ENV CLAUDE_CODE_OAUTH_TOKEN
-      box <<'EOF'
+# Ask for a new API key. $1 the key file, $2 the page where the key is made.
+api_key() {
+  box <<EOF
+1. Create a new key named aide-sandbox:
+     $2
+2. Set a small spending limit on your account. API use costs extra.
+3. Paste it below. Press Enter to skip; you can rerun this script later.
+EOF
+  secret "$1" "  sandbox API key         (sandbox_api_key)" "skip"
+}
+
+claude_token() {
+  box <<'EOF'
 1. On a computer with Claude Code and a browser, run:
      claude setup-token
 2. Code in the sandbox can read this token and use your Claude plan.
    It lasts a year. To cancel it: claude.ai -> Settings -> Claude Code
 3. Paste it below. Press Enter to skip; you can rerun this script later.
 EOF
-      secret "$file" "  sandbox token           (sandbox_api_key)" "skip" ;;
-    3)
-      sandbox_provider
-      secret "$file" "  sandbox API key         (sandbox_api_key)" "skip" ;;
+  secret "$1" "  sandbox token           (sandbox_api_key)" "skip"
+}
+
+chatgpt_help() {
+  box <<'EOF'
+1. The sign-in starts at the last step, after AIDE is downloaded.
+2. Open the link it shows and approve. Then paste back the address of the
+   page your browser ends on.
+3. Code in the sandbox can read this sign-in and use your ChatGPT plan.
+   To sign in again later: aide-sandbox login
+EOF
+}
+
+# Provider, then sign-in method. $1 is the folder with the password files.
+# SANDBOX_KEY_ENV records the choice; aide-sandbox-run reads it.
+sandbox_login() {
+  local file=$1/sandbox_api_key was provider=1 method=1 kind
+  was=$(env_get SANDBOX_KEY_ENV)
+  [[ -s $file || $was == OPENAI_CHATGPT ]] || was=''
+  case $was in
+    CLAUDE_CODE_OAUTH_TOKEN) provider=2 ;;
+    ANTHROPIC_API_KEY) provider=2 method=2 ;;
+    OPENAI_CHATGPT) provider=3 ;;
+    OPENAI_API_KEY) provider=3 method=2 ;;
+    OPENCODE_API_KEY) provider=4 ;;
+  esac
+  pick "sandbox provider" "$provider" "none (sandbox inactive)" Claude OpenAI OpenCode
+  provider=$ANSWER
+  case $provider in
+    2|3)
+      pick "sign-in method  " "$method" subscription "API key"
+      method=$ANSWER ;;
+  esac
+  case $provider$method in
+    1*) kind=none ;;
+    21) kind=CLAUDE_CODE_OAUTH_TOKEN ;;
+    22) kind=ANTHROPIC_API_KEY ;;
+    31) kind=OPENAI_CHATGPT ;;
+    32) kind=OPENAI_API_KEY ;;
+    4*) kind=OPENCODE_API_KEY ;;
+  esac
+  # A key of one kind is never used as another.
+  if [[ $kind != "$was" || $kind == none ]]; then clear_sandbox_key "$file"; fi
+  if [[ $kind != OPENAI_CHATGPT ]]; then as_root rm -rf -- "$1/sandbox_auth/openai.json"; fi
+  if [[ $kind == none ]]; then env_set SANDBOX_KEY_ENV ANTHROPIC_API_KEY; return 0; fi
+  env_set SANDBOX_KEY_ENV "$kind"
+  case $kind in
+    CLAUDE_CODE_OAUTH_TOKEN) claude_token "$file" ;;
+    ANTHROPIC_API_KEY) api_key "$file" https://platform.claude.com/keys/api-keys ;;
+    OPENAI_CHATGPT) chatgpt_help ;;
+    OPENAI_API_KEY) api_key "$file" https://platform.openai.com/api-keys ;;
+    OPENCODE_API_KEY) api_key "$file" https://opencode.ai/auth ;;
   esac
 }
 
-# Ask who the sandbox key is from, save the variable name, and show where to make the key.
-sandbox_provider() {
-  local reply='' choice url key_env
-  case $(env_get SANDBOX_KEY_ENV) in
-    OPENAI_API_KEY) choice=2 ;;
-    OPENCODE_API_KEY) choice=3 ;;
-    *) choice=1 ;;
-  esac
-  local more
-  while :; do
-    more=1 reply=''
-    read -r -p "  sandbox provider 1) Claude 2) OpenAI 3) OpenCode [$choice]: " reply || more=0
-    case ${reply:-$choice} in
-      1) key_env=ANTHROPIC_API_KEY url=https://platform.claude.com/keys/api-keys; break ;;
-      2) key_env=OPENAI_API_KEY url=https://platform.openai.com/api-keys; break ;;
-      3) key_env=OPENCODE_API_KEY url=https://opencode.ai/auth; break ;;
-    esac
-    printf '  sandbox provider must be 1, 2 or 3\n'
-    (( more )) || die "no valid answer for the sandbox provider"
-  done
-  env_set SANDBOX_KEY_ENV "$key_env"
-  box <<EOF
-1. Create a new key named aide-sandbox:
-     $url
-2. Set a small spending limit on your account. API use costs extra.
-3. Paste it below. Press Enter to skip; you can rerun this script later.
-EOF
+# Last step: the ChatGPT sign-in, once, inside a throwaway sandbox.
+chatgpt_sign_in() {
+  [[ $(env_get SANDBOX_KEY_ENV) == OPENAI_CHATGPT ]] || return 0
+  if (( ! DRY_RUN )); then as_root test -s "$1/sandbox_auth/openai.json" && return 0; fi
+  echo "Signing in to ChatGPT for the sandbox"
+  run docker compose run --rm sandbox login ||
+    echo "The ChatGPT sign-in did not finish. Run later: aide-sandbox login"
 }
 
 # The folder that becomes ~/.ssh inside AIDE, from what .env holds now.
@@ -489,7 +387,10 @@ Sandbox agents and code cannot see your projects, SSH key or web password.
 Sandbox agents and code CAN reach the network.
 The code in the sandbox can read this key, so never use your real key.
 EOF
-  sandbox_login "$secrets/sandbox_api_key"
+  # The sandbox saves its ChatGPT sign-in here. Docker would create it as root.
+  run mkdir -p -- "$secrets/sandbox_auth"
+  sandbox_login "$secrets"
+  if [[ ! -e $secrets/sandbox_api_key ]]; then clear_sandbox_key "$secrets/sandbox_api_key"; fi
   if [[ ! -e $secrets/llama_api_key ]]; then
     if (( DRY_RUN )); then printf '[dry-run] write %s\n' "$secrets/llama_api_key"
     else head -c 24 /dev/urandom | base64 > "$secrets/llama_api_key"; fi
@@ -499,8 +400,7 @@ EOF
     if [[ -O $file ]]; then run chmod 600 "$file"; fi
   done
   # The sandbox runs as uid 1000 and must read its own key.
-  (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$secrets/sandbox_api_key"
-
+  (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$secrets/sandbox_api_key" "$secrets/sandbox_auth"
 }
 
 questions() {
@@ -534,6 +434,7 @@ main() {
     [[ -d $SOURCE ]] || die "not a folder: $SOURCE"
     SOURCE=$(cd "$SOURCE" && pwd)
   fi
+  load_parts
   command -v docker >/dev/null 2>&1 || die "docker is not installed"
   docker compose version >/dev/null 2>&1 || die "docker compose is not available"
 
@@ -575,6 +476,9 @@ main() {
     for file in opencode_password sandbox_api_key llama_api_key; do
       if [[ -e $before/$file ]]; then run mv -- "$before/$file" "$after/$file"; fi
     done
+    if [[ -d $before/sandbox_auth && ! -e $after/sandbox_auth ]]; then
+      as_root mv -- "$before/sandbox_auth" "$after/sandbox_auth"
+    fi
   fi
 
   local data
@@ -609,6 +513,7 @@ main() {
   if (( START )); then
     echo "Starting AIDE"
     run docker compose pull
+    chatgpt_sign_in "$after"
     # A changed password or value needs new containers. This ends running sessions.
     if (( CHANGED )); then run docker compose up -d --force-recreate; else run docker compose up -d; fi
   fi

@@ -89,6 +89,7 @@ services:
     volumes:
       - ${PATH_SANDBOX:-${PATH_HOME:-${PATH_STACK:-~}/aide}/sandbox}:/home/aide/sandbox
       - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-~}/aide}/office}:/home/aide/office:ro
+      - ${PATH_SECRETS:-./.secrets}/sandbox_auth:/home/aide/.sandbox-auth
     networks:
       - sandbox
     cap_drop: [ALL]
