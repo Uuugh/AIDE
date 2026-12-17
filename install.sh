@@ -203,7 +203,12 @@ lookup() {
   shown=${current:-$def}
   case $key in
     GIT_USER_NAME) current=${current:-$(git config --global user.name 2>/dev/null || true)}; shown=${current:-none} ;;
-    GIT_USER_EMAIL) current=${current:-$(git config --global user.email 2>/dev/null || true)}; shown=${current:-none} ;;
+    GIT_USER_EMAIL) # A personal address from this computer is never offered: it would be in every commit.
+      if [[ -z $current ]]; then
+        current=$(git config --global user.email 2>/dev/null || true)
+        [[ $current == *@users.noreply.github.com ]] || current=''
+      fi
+      shown=${current:-none} ;;
     TZ) current=${current:-$(cat /etc/timezone 2>/dev/null || true)}; shown=${current:-$def} ;;
     PATH_HOME) current=${current:-$BASE/aide}; shown=$current ;;
     PATH_SECRETS) ;;
@@ -222,6 +227,13 @@ ask_one() {
   esac
   lookup "$key" "$def"
   printf -v prompt '  %-*s (%s) [%s]: ' "$width" "$help" "$key" "$shown"
+  if [[ $key == GIT_USER_EMAIL ]]; then
+    box '' <<'EOF'
+Every commit shows this email, also in public repos. Use your private one:
+    github.com -> Settings -> Emails -> "Keep my email addresses private"
+    It looks like  ID+USERNAME@users.noreply.github.com
+EOF
+  fi
   if [[ $key == WATCHTOWER_SCHEDULE ]]; then
     box '' <<'EOF'
 The scheduler crontab has six fields, in this order (* means every one):

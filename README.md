@@ -14,6 +14,11 @@ The first start takes several minutes. Then open `http://HOST:4096` and log in a
 
 llama.cpp (needs a GPU) and whisper speech-to-text are optional and off by default. Whisper has no password, so it is reachable only from the server itself and from AIDE, at `http://whisper:8081`.
 
+**Private git email.** Commits in AIDE use `GIT_USER_EMAIL` from `.env`, applied at every start. Use your GitHub noreply address, and set the same on the server itself and on your laptop:
+```sh
+git config --global user.email "ID+USERNAME@users.noreply.github.com"
+```
+
 | Command | What it does |
 |---|---|
 | `aide-cli` | OpenCode in the terminal |
