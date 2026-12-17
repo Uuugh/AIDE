@@ -35,7 +35,7 @@ git config --global user.email "ID+USERNAME@users.noreply.github.com"
     │   └── state/aide/         decisions, handoffs   rw
     ├── .cache/                 cache                 rw
     ├── .ssh/                   GitHub key            r
-    ├── office/                 agents and skills     r   (prevents staff from changing themselves without permission)
+    ├── office/                 agents and skills     r   (prevents staff from changing themselves)
     ├── projects/               deliverables &amp; repos  rw
     │   └── <a href="https://github.com">staff repo</a>                                rw  (the staff updates future staff)
     ├── sdks/                   Flutter, SDKs         rw
