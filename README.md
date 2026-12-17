@@ -39,7 +39,7 @@ git config --global user.email "ID+USERNAME@users.noreply.github.com"
     ├── projects/               your code             rw
     ├── sdks/                   Flutter, SDKs         rw
     ├── sandbox/                sandbox jobs          rw
-    └── models/                 models                r
+    └── models/                 models                r (installed if llama.cpp is selected)
 ```
 
 > **Container Access:** `rw` = read-write · `r` = read-only · `--` = not mounted
