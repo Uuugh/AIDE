@@ -21,26 +21,34 @@ git config --global user.email "ID+USERNAME@users.noreply.github.com"
 ## Directory Structure
 
 <pre>
-├── aide_stack/                 the Docker stack      --
-│   ├── compose.yaml                                  --
-│   ├── .env                                          --  (some values reach them)
-│   └── .secrets/               PATH_SECRETS          --
-│       ├── opencode_password                         r   (in their environment)
-│       ├── sandbox_api_key                           --
-│       ├── llama_api_key                             --
-│       └── sandbox_auth/                             --
-└── aide/                       PATH_HOME             rw
-    ├── .config/                settings              rw
-    ├── .local/                 sessions, logs        rw
-    │   └── state/aide/         decisions, handoffs   rw
-    ├── .cache/                 cache                 rw
-    ├── .ssh/                   GitHub key            r
-    ├── office/                 agents and skills     r   (prevents staff from breaking themselves)
-    ├── projects/               deliverables &amp; repos  rw
-    │   └── <a href="https://github.com">staff repo</a>                                rw  (the staff updates future staff)
-    ├── sdks/                   Flutter, SDKs         rw
-    ├── sandbox/                sandbox jobs          rw
-    └── models/                 models                r   (installed if llama.cpp is selected)
+aide_stack/                       PATH_STACK            --
+├── compose.yaml                  the Docker stack      --
+├── .env                          your answers          --  (some values reach them)
+├── aide-migrate.sh               copies an older setup --
+├── .secrets/                     PATH_SECRETS          --
+│   ├── opencode_password                               r   (in their environment)
+│   ├── sandbox_api_key           empty by default      --
+│   ├── llama_api_key                                   --
+│   └── sandbox_auth/                                   --
+└── aide/                         PATH_HOME             rw
+    ├── .config/                  settings              rw
+    ├── .local/                   sessions, logs        rw
+    │   └── state/aide/           decisions, handoffs   rw
+    ├── .cache/                   cache                 rw
+    ├── .ssh/                     GitHub key            r
+    ├── office/                   agents and skills     r   (prevents staff from breaking themselves)
+    ├── projects/                 deliverables &amp; repos  rw
+    │   └── <a href="https://github.com/Uuugh/AIDE-Staff">AIDE-Staff/</a>           staff repo            rw  (you clone it; the staff updates future staff)
+    ├── sdks/                     Flutter, SDKs         rw
+    ├── sandbox/                  sandbox jobs          rw
+    └── models/                   models                r   (llama.cpp and whisper)
+
+Containers
+├── aide                          always                port 4096
+├── llama_cpp                     optional, on          port 8080   (LLAMA_VERSION, none = off)
+├── watchtower                    optional, on                      (WATCHTOWER_VERSION, updates aide)
+├── whisper                       optional, off         port 8081   (WHISPER_VERSION, this server only)
+└── sandbox                       on demand                         (aide-sandbox)
 </pre>
 
 > **Container Access:** `rw` = read-write · `r` = read-only · `--` = not mounted
