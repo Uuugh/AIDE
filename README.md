@@ -5,8 +5,7 @@ AIDE-Office (AIDE for short) is a set of shared skills, agents and scripts for A
 ## Install
 You need Docker with Compose. Run as your normal user:
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE-Office/main/install.sh
-bash install.sh
+curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE-Office/main/install.sh && bash install.sh
 ```
 It asks in six steps, each value with a default: versions, folders, credentials, server and sandbox, then it starts AIDE. The stack goes in `~/aide_stack` and your files in `aide` inside it. **Run it again any time to change a value**; it finds the earlier install and Enter keeps each value.
 Coming from an older OpenCode or AIDE setup? Say yes at "Migrate" (step 6): it copies, never deletes, and you choose each item.

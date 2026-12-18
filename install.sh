@@ -636,7 +636,7 @@ old_containers_check() {
 # The last lines: delete this installer, look for a newer one, or leave it.
 finish_menu() {
   local self=${1:-} tmp
-  printf '\nA new installer may always be downloaded with:\ncurl -fsSLO %s/install.sh\n' "$RAW"
+  printf '\nA new installer may always be downloaded with:\ncurl -fsSLO %s/install.sh && bash install.sh\n' "$RAW"
   [[ -f $self && ( -t 0 || -n ${AIDE_MENU:-} ) ]] || return 0
   cat <<'MENU'
 
