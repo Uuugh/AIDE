@@ -46,24 +46,24 @@ if [ -f "$AIDE_HOME/.ssh/id_ed25519" ]; then
 fi
 
 # Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
-# STAFF_REPO and STAFF_REPO_VERSION choose the staff. A failure never stops the container:
+# STAFF_REPO and STAFF_VERS choose the staff. A failure never stops the container:
 # it starts with the existing copy.
 aide-office-update || log "WARN: could not update Office; using the existing copy"
 
-# Flutter SDK in the sdks mount, driven by FLUTTER_VERSION:
+# Flutter SDK in the sdks mount, driven by FLUTTER_VERS:
 #   empty = the stable branch (flutter upgrade works); a tag such as 3.50.2 = pinned (upgrade does not).
 # The version is applied at every start, not only the first install.
 flutter_sync() {
-  want=${FLUTTER_VERSION:-}
+  want=${FLUTTER_VERS:-}
   case $want in
-    *[!A-Za-z0-9._-]*) log "WARN: bad FLUTTER_VERSION: $want"; return 0 ;;
-    none) log "FLUTTER_VERSION is none: Flutter is not installed"; return 0 ;;
+    *[!A-Za-z0-9._-]*) log "WARN: bad FLUTTER_VERS: $want"; return 0 ;;
+    none) log "FLUTTER_VERS is none: Flutter is not installed"; return 0 ;;
     stable|latest) want='' ;;
   esac
   if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
     log "installing Flutter ${want:-stable} into $FLUTTER_HOME"
     gosu aide git clone --depth 1 --branch "${want:-stable}" -- \
-      https://github.com/flutter/flutter.git "$FLUTTER_HOME" || return 1
+      "${FLUTTER_REPO:-https://github.com/flutter/flutter.git}" "$FLUTTER_HOME" || return 1
     gosu aide flutter --version >/dev/null || return 1
     return 0
   fi
@@ -75,7 +75,7 @@ flutter_sync() {
     gosu aide git -C "$FLUTTER_HOME" fetch --depth 1 origin "refs/tags/$want:refs/tags/$want" || return 1
     gosu aide git -C "$FLUTTER_HOME" checkout -q "refs/tags/$want" || return 1
   elif [ -z "$branch" ]; then
-    log "FLUTTER_VERSION is empty: back to the stable branch"
+    log "FLUTTER_VERS is empty: back to the stable branch"
     gosu aide git -C "$FLUTTER_HOME" fetch --depth 1 origin stable:refs/remotes/origin/stable || return 1
     gosu aide git -C "$FLUTTER_HOME" checkout -q -B stable origin/stable || return 1
     gosu aide git -C "$FLUTTER_HOME" branch -q -u origin/stable || return 1

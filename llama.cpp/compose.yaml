@@ -1,0 +1,41 @@
+services:
+# llama.cpp: included from compose.yaml. install.sh comments the include out when LLAMA_VERS is none.
+  llama_cpp:
+    container_name: llama_cpp
+    restart: ${RESTART:-unless-stopped}
+    secrets:
+      - llama_api_key
+    image: ${LLAMA_REPO:-ghcr.io/ggml-org/llama.cpp}:${LLAMA_VERS:-server-vulkan}
+    devices:
+      - ${LLAMA_DEVICE:-/dev/dri}:${LLAMA_DEVICE:-/dev/dri}
+    # The groups that own the GPU nodes (card and renderD): install.sh reads them from this computer.
+    group_add:
+      - "${LLAMA_GID_VIDEO:-44}"
+      - "${LLAMA_GID_RENDER:-44}"
+    ipc: host
+    command: >
+      --models-dir /models --models-max 1 --models-preset /models/models.ini
+      --host 0.0.0.0 --port ${LLAMA_PORT:-9931} --api-key-file /run/secrets/llama_api_key
+      --n-gpu-layers 999 --flash-attn on --ctx-size 8192 --jinja
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "curl -fsS http://127.0.0.1:${LLAMA_PORT:-9931}/health >/dev/null || exit 1"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    ports:
+      - ${LLAMA_PORT:-9931}:${LLAMA_PORT:-9931}
+    environment:
+      - UID=${PUID:-1000}
+      - GID=${GUID:-100}
+      - GIDLIST=${LLAMA_GIDLIST:-}
+      - TZ=${TZ:-UTC}
+      - HF_HUB_CACHE=/models
+    volumes:
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
+
+secrets:
+  llama_api_key:
+    file: ${PATH_SECRETS:-./.secrets}/llama_api_key

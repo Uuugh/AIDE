@@ -44,9 +44,9 @@ aide_stack/                       PATH_STACK            --
 
 Containers
 ├── aide                          always                port 4096
-├── llama_cpp                     optional, on          port 8080   (LLAMA_VERSION, none = off)
-├── watchtower                    optional, on                      (WATCHTOWER_VERSION, updates aide)
-├── whisper                       optional, off         port 8081   (WHISPER_VERSION, this server only)
+├── llama_cpp                     optional, on          port 8080   (LLAMA_VERS, none = off)
+├── watchtower                    optional, on                      (WATCHTOWER_VERS, updates aide)
+├── whisper                       optional, off         port 8081   (WHISPER_VERS, this server only)
 └── sandbox                       on demand                         (aide-sandbox)
 </pre>
 
@@ -67,7 +67,7 @@ aide-staff-update                                 # Office (alias from the insta
 docker compose exec -u aide aide flutter upgrade  # Flutter (stable channel only)
 ```
 
-Watchtower updates the image by itself. To pin versions, set `AIDE_VERSION`, `STAFF_REPO_VERSION` or `FLUTTER_VERSION` in `.env`. To use a different staff, set `STAFF_REPO`.
+Watchtower updates the image by itself. To pin versions, set `AIDE_VERS`, `STAFF_VERS` or `FLUTTER_VERS` in `.env`. To use a different staff, set `STAFF_REPO`.
 
 ## Building your own copy
 Only if you build the image yourself: [docs/build.md](docs/build.md).

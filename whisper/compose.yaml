@@ -1,0 +1,19 @@
+services:
+# whisper.cpp speech to text, on the CPU. Included from compose.yaml; off when WHISPER_VERS is none.
+# It has no password, so only this computer and AIDE reach it.
+  whisper:
+    container_name: whisper
+    image: ${WHISPER_REPO:-ghcr.io/ggml-org/whisper.cpp}:${WHISPER_VERS:-main}
+    restart: ${RESTART:-unless-stopped}
+    # The image runs one shell string. The model is downloaded once, into PATH_MODELS.
+    command:
+      - >-
+        /app/models/download-ggml-model.sh ${WHISPER_MODEL:-base.en} /models &&
+        exec whisper-server --host 0.0.0.0 --port ${WHISPER_PORT:-8081}
+        -m /models/ggml-${WHISPER_MODEL:-base.en}.bin
+    ports:
+      - 127.0.0.1:${WHISPER_PORT:-8081}:${WHISPER_PORT:-8081}
+    environment:
+      - TZ=${TZ:-UTC}
+    volumes:
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models

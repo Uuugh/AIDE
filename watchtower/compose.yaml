@@ -1,0 +1,13 @@
+services:
+# Watchtower updates only containers labelled watchtower.enable=true. Included from compose.yaml; off when WATCHTOWER_VERS is none.
+  watchtower:
+    container_name: watchtower
+    image: ${WATCHTOWER_REPO:-ghcr.io/nicholas-fedor/watchtower}:${WATCHTOWER_VERS:-latest}
+    environment:
+      - TZ=${TZ:-UTC}
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=${WATCHTOWER_SCHEDULE:-0 0 4 * * *}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: ${RESTART:-unless-stopped}

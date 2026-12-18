@@ -5,7 +5,7 @@ FROM debian:13-slim
 # renovate: datasource=npm depName=@opencode/cli
 ARG OPENCODE_VERSION=2.5.1
 # Flutter is NOT in the image: the entrypoint clones it into the sdks mount.
-# FLUTTER_VERSION (env, optional): empty = stable channel, or a tag such as 3.50.2.
+# FLUTTER_VERS (env, optional): empty = stable channel, or a tag such as 3.50.2.
 # renovate: datasource=npm depName=@playwright/mcp
 ARG PLAYWRIGHT_MCP_VERSION=0.0.87
 # renovate: datasource=npm depName=playwright

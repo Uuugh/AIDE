@@ -42,7 +42,7 @@ valid_port() { [[ $1 =~ ^[0-9]{1,5}$ ]] && ((10#$1>=1 && 10#$1<=65535)); }
 valid_version() {
   [[ $2 =~ ^[A-Za-z0-9._/-]+$ ]] || return 1
   case $1 in
-    AIDE_VERSION|STAFF_REPO_VERSION) [[ $2 != none ]] ;;
+    AIDE_VERS|STAFF_VERS) [[ $2 != none ]] ;;
     *) [[ $2 != */* ]] ;;
   esac
 }
@@ -50,9 +50,9 @@ valid_version() {
 # What is saved for a version: "latest" becomes the tag that exists for that part.
 version_tag() {
   case $1:$2 in
-    LLAMA_VERSION:latest) echo server-vulkan ;;
-    WHISPER_VERSION:latest) echo main ;;
-    FLUTTER_VERSION:latest) echo stable ;;
+    LLAMA_VERS:latest) echo server-vulkan ;;
+    WHISPER_VERS:latest) echo main ;;
+    FLUTTER_VERS:latest) echo stable ;;
     *) printf '%s\n' "$2" ;;
   esac
 }
@@ -65,7 +65,9 @@ valid_answer() {
   case $key in
     PATH_SECRETS) [[ $value == /* || $value == ./* ]] || problem="must start with / or ./" ;;
     PATH_*) [[ $value == /* ]] || problem="must be a full path, starting with /" ;;
-    *_VERSION) valid_version "$key" "$value" || problem="is not a version; none works only for optional parts" ;;
+    STAFF_REPO|FLUTTER_REPO) [[ $value =~ ^(https?://|git@)[^[:space:]]+$ ]] || problem="must be a git address, such as https://github.com/owner/name" ;;
+    *_REPO) [[ $value =~ ^[a-z0-9][a-z0-9._/:-]*$ ]] || problem="must be an image name such as ghcr.io/owner/name" ;;
+    *_VERS) valid_version "$key" "$value" || problem="is not a version; none works only for optional parts" ;;
     *_PORT) valid_port "$value" || problem="must be a number from 1 to 65535" ;;
     WATCHTOWER_SCHEDULE) valid_schedule "$value" || problem="must be six crontab fields, each in range" ;;
   esac

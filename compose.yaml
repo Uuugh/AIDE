@@ -1,9 +1,15 @@
 # AIDE server stack. CI builds the image; compose only pulls it. Layout: docs/layout.md.
 # PATH_STACK [.] is this folder; PATH_HOME [PATH_STACK/aide] holds the data. See .env (PATH_*).
+# Optional containers, one folder each. install.sh puts a # in front of the line of a part you do not install.
+include:
+  - { path: ./llama.cpp/compose.yaml, project_directory: ., env_file: ./.env }
+  - { path: ./whisper/compose.yaml, project_directory: ., env_file: ./.env }
+  - { path: ./watchtower/compose.yaml, project_directory: ., env_file: ./.env }
+
 services:
   aide:
     container_name: aide
-    image: ghcr.io/uuugh/aide-office:${AIDE_VERSION:-latest}
+    image: ${AIDE_REPO:-ghcr.io/uuugh/aide-office}:${AIDE_VERS:-latest}
     stdin_open: true
     tty: true
     working_dir: ${AIDE_HOME:-/home/aide}/office
@@ -18,8 +24,9 @@ services:
       GIT_USER_NAME: ${GIT_USER_NAME:-}
       GIT_USER_EMAIL: ${GIT_USER_EMAIL:-}
       STAFF_REPO: ${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
-      STAFF_REPO_VERSION: ${STAFF_REPO_VERSION:-latest}
-      FLUTTER_VERSION: ${FLUTTER_VERSION:-}
+      STAFF_VERS: ${STAFF_VERS:-latest}
+      FLUTTER_REPO: ${FLUTTER_REPO:-}
+      FLUTTER_VERS: ${FLUTTER_VERS:-}
     secrets:
       - opencode_password
     ports:
@@ -39,50 +46,12 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
 
-# Optional, off unless COMPOSE_PROFILES in .env names it (install.sh sets that).
-  llama_cpp:
-    container_name: llama_cpp
-    profiles: ["llama"]
-    restart: ${RESTART:-unless-stopped}
-    secrets:
-      - llama_api_key
-    image: ghcr.io/ggml-org/llama.cpp:${LLAMA_VERSION:-server-vulkan}
-    devices:
-      - ${LLAMA_DEVICE:-/dev/dri}:${LLAMA_DEVICE:-/dev/dri}
-    # The groups that own the GPU nodes (card and renderD): install.sh reads them from this computer.
-    group_add:
-      - "${LLAMA_GID_VIDEO:-44}"
-      - "${LLAMA_GID_RENDER:-44}"
-    ipc: host
-    command: >
-      --models-dir /models --models-max 1 --models-preset /models/models.ini
-      --host 0.0.0.0 --port ${LLAMA_PORT:-9931} --api-key-file /run/secrets/llama_api_key
-      --n-gpu-layers 999 --flash-attn on --ctx-size 8192 --jinja
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - "curl -fsS http://127.0.0.1:${LLAMA_PORT:-9931}/health >/dev/null || exit 1"
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s
-    ports:
-      - ${LLAMA_PORT:-9931}:${LLAMA_PORT:-9931}
-    environment:
-      - UID=${PUID:-1000}
-      - GID=${GUID:-100}
-      - GIDLIST=${LLAMA_GIDLIST:-}
-      - TZ=${TZ:-UTC}
-      - HF_HUB_CACHE=/models
-    volumes:
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
-
 # A second, throwaway AIDE to try third-party skills: aide-sandbox. New container on every run.
 # No SSH key, projects, config, data or web password. It has network, so give it a capped API key.
   sandbox:
     container_name: aide_sandbox
     profiles: ["sandbox"]
-    image: ghcr.io/uuugh/aide-office:${AIDE_VERSION:-latest}
+    image: ${AIDE_REPO:-ghcr.io/uuugh/aide-office}:${AIDE_VERS:-latest}
     user: "1000:100"
     entrypoint: ["/usr/local/bin/aide-sandbox-run"]
     environment:
@@ -105,45 +74,10 @@ services:
     cpus: ${SANDBOX_CPUS:-2}
     pids_limit: 512
 
-# Speech to text, on the CPU. It has no password, so only this computer and AIDE reach it.
-  whisper:
-    container_name: whisper
-    profiles: ["whisper"]
-    image: ghcr.io/ggml-org/whisper.cpp:${WHISPER_VERSION:-main}
-    restart: ${RESTART:-unless-stopped}
-    # The image runs one shell string. The model is downloaded once, into PATH_MODELS.
-    command:
-      - >-
-        /app/models/download-ggml-model.sh ${WHISPER_MODEL:-base.en} /models &&
-        exec whisper-server --host 0.0.0.0 --port ${WHISPER_PORT:-8081}
-        -m /models/ggml-${WHISPER_MODEL:-base.en}.bin
-    ports:
-      - 127.0.0.1:${WHISPER_PORT:-8081}:${WHISPER_PORT:-8081}
-    environment:
-      - TZ=${TZ:-UTC}
-    volumes:
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
-
-# Updates only containers labelled watchtower.enable=true.
-  watchtower:
-    container_name: watchtower
-    profiles: ["watchtower"]
-    image: ghcr.io/nicholas-fedor/watchtower:${WATCHTOWER_VERSION:-latest}
-    environment:
-      - TZ=${TZ:-UTC}
-      - WATCHTOWER_LABEL_ENABLE=true
-      - WATCHTOWER_CLEANUP=true
-      - WATCHTOWER_SCHEDULE=${WATCHTOWER_SCHEDULE:-0 0 4 * * *}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    restart: ${RESTART:-unless-stopped}
-
 # Secret files, never committed and never mounted into ~/aide.
 secrets:
   opencode_password:
     file: ${PATH_SECRETS:-./.secrets}/opencode_password
-  llama_api_key:
-    file: ${PATH_SECRETS:-./.secrets}/llama_api_key
   sandbox_api_key:
     file: ${PATH_SECRETS:-./.secrets}/sandbox_api_key
 

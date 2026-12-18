@@ -9,3 +9,6 @@ LICENSE
 scripts
 .secrets
 install.sh
+llama.cpp
+whisper
+watchtower

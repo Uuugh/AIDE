@@ -1,8 +1,8 @@
 #!/bin/sh
-# Update Office (the AIDE-Staff clone) to STAFF_REPO at STAFF_REPO_VERSION.
+# Update Office (the AIDE-Staff clone) to STAFF_REPO at STAFF_VERS.
 # Runs as root: at container start (from the entrypoint) and on demand:
 #   docker compose exec -u root aide aide-office-update
-# STAFF_REPO_VERSION: "latest" follows the default branch (git pull --ff-only).
+# STAFF_VERS: "latest" follows the default branch (git pull --ff-only).
 # Any other value is a tag or branch and is pinned (detached checkout).
 # A new STAFF_REPO, or a switch from a pin back to "latest", clones again:
 # Office is a managed copy. Edit the staff in projects/AIDE-Staff, not here.
@@ -11,13 +11,13 @@ set -eu
 
 OFFICE=${AIDE_HOME:-/home/aide}/office
 REPO=${STAFF_REPO:-https://github.com/Uuugh/AIDE-Staff}
-VER=${STAFF_REPO_VERSION:-latest}
+VER=${STAFF_VERS:-latest}
 
 log() { printf 'aide-office-update: %s\n' "$*" >&2; }
 g() { git -c safe.directory='*' -C "$OFFICE" "$@"; }
 
 case $VER in
-  *[!A-Za-z0-9._/-]*|"") log "bad STAFF_REPO_VERSION: $VER"; exit 1 ;;
+  *[!A-Za-z0-9._/-]*|"") log "bad STAFF_VERS: $VER"; exit 1 ;;
 esac
 
 clone() {

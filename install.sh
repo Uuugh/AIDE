@@ -66,7 +66,47 @@ load_parts() {
 
 usage_error() { printf 'install: %s\n' "$*" >&2; usage >&2; exit 2; }
 fetch() {
+  if [[ $1 == */* ]]; then run mkdir -p -- "$(dirname -- "$1")"; fi
   if [[ -n $SOURCE ]]; then run cp -- "$SOURCE/$1" "$1"; else run curl -fsSL -o "$1" "$RAW/$1"; fi
+}
+
+# The optional containers: one compose file each, listed under include: in compose.yaml.
+PARTS=(llama.cpp:LLAMA_VERS whisper:WHISPER_VERS watchtower:WATCHTOWER_VERS)
+
+# Put a # in front of the include line of every part that is not installed, and remove it from the others.
+# With no part left, include: itself is commented out, as an empty list is not valid.
+set_includes() {
+  local part dir key any=0
+  [[ -f compose.yaml ]] || return 0
+  for part in "${PARTS[@]}"; do
+    dir=${part%%:*} key=${part#*:}
+    if wanted "$key"; then
+      any=1
+      act including "$dir" "$key is on"
+      run sed -i "s|^[# ]*\\(- { path: ./$dir/compose.yaml\\)|  \\1|" compose.yaml
+    else
+      act leaving "$dir out" "$key is none"
+      run sed -i "s|^[# ]*\\(- { path: ./$dir/compose.yaml\\)|#  \\1|" compose.yaml
+    fi
+  done
+  if (( any )); then run sed -i 's|^#*include:|include:|' compose.yaml; else run sed -i 's|^#*include:|#include:|' compose.yaml; fi
+}
+
+# Older installs wrote NAME_VERSION; the names are NAME_VERS now. Rename them in the .env of this folder.
+rename_old_names() {
+  [[ -f .env ]] || return 0
+  if (( DRY_RUN )); then return 0; fi
+  sed -i -E 's/^(# ?)?STAFF_REPO_VERS(ION)?=/\1STAFF_VERS=/; s/^(# ?)?(AIDE|FLUTTER|WATCHTOWER|LLAMA|WHISPER)_VERSION=/\1\2_VERS=/; s/^(# ?)?(AIDE|WATCHTOWER|LLAMA|WHISPER)_IMAGE=/\1\2_REPO=/' .env
+}
+
+# A part that is not installed must not keep running: remove its container if it is ours.
+drop_container() {
+  local name=$1 dir
+  docker container inspect "$name" >/dev/null 2>&1 || return 0
+  dir=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$name" 2>/dev/null || true)
+  [[ $(realpath -m -- "$dir" 2>/dev/null || echo "$dir") == "$(realpath -- "$PWD")" ]] || return 0
+  act removing "container $name" "not installed"
+  run docker container rm -f "$name" >/dev/null
 }
 
 # Make the GitHub SSH key once, in the folder that becomes ~/.ssh inside AIDE.
@@ -123,9 +163,8 @@ about() {
   case $1 in
     Folders*) echo "compose.yaml and .env, into your stack folder" ;;
     Credentials) echo "git config and web login" ;;
-    Server) echo "time zone, web page port, restarts" ;;
-    Versions) echo "which AIDE, agents and Flutter you get" ;;
-    Sandbox) echo "limits for trying code you do not trust" ;;
+    Server) echo "time zone, restarts, web port, sandbox limits" ;;
+    Containers) echo "AIDE and the optional containers: image and version" ;;
     Migrate*) echo "copy sessions and files from an old setup (optional)" ;;
     Set*) echo "creates the folders and commands, starts AIDE" ;;
   esac
@@ -161,7 +200,7 @@ step() {
   done < <(steps)
   (( found )) || die "unknown step: $title"
   local hint=' (Enter accepts the [default])'
-  if [[ $title == Versions ]]; then hint=' (Enter accepts the [default], none=do not install)'; fi
+  if [[ $title == Containers ]]; then hint=' (Enter accepts the [default], none=do not install)'; fi
   # The last step asks nothing.
   if (( n == total )); then hint=''; fi
   printf '\n[%s/%s] %s%s\n' "$n" "$total" "$title" "$hint"
@@ -171,30 +210,38 @@ step() {
 # A variable that is not set in .env gets the default that compose.yaml holds.
 variables() {
   cat <<'EOF'
-#Versions
-AIDE_VERSION|latest|AIDE-Office image version
+#Containers
+AIDE_REPO|ghcr.io/uuugh/aide-office|AIDE-Office repo
+AIDE_VERS|latest|AIDE-Office version
 STAFF_REPO|https://github.com/Uuugh/AIDE-Staff|agents/skills repo
-STAFF_REPO_VERSION|latest|agents/skills version
-FLUTTER_VERSION|stable|Flutter version
-WATCHTOWER_VERSION|latest|Watchtower Version
-LLAMA_VERSION|server-vulkan|llama.cpp version
-WHISPER_VERSION|none|whisper version
+STAFF_VERS|latest|agents/skills version
+FLUTTER_REPO|https://github.com/flutter/flutter.git|Flutter repo
+FLUTTER_VERS|stable|Flutter version
+WATCHTOWER_REPO|ghcr.io/nicholas-fedor/watchtower|Watchtower repo
+WATCHTOWER_VERS|latest|Watchtower version
+WHISPER_REPO|ghcr.io/ggml-org/whisper.cpp|Whisper repo
+WHISPER_VERS|none|Whisper version
+WHISPER_PORT|8081|Whisper port
+LLAMA_REPO|ghcr.io/ggml-org/llama.cpp|Llama.cpp repo
+LLAMA_VERS|server-vulkan|Llama.cpp version
+LLAMA_PORT|9931|Llama.cpp port
 #Folders and docker files
 #Credentials
 GIT_USER_NAME|none|git name (git config)
 GIT_USER_EMAIL|none|git email
 #Server
+=AIDE
 TZ|UTC|time zone
-OPENCODE_PORT|4096|OpenCode port
-LLAMA_PORT|9931|Llama.cpp port
-WHISPER_PORT|8081|Whisper port
 RESTART|unless-stopped|restart policy
-WATCHTOWER_SCHEDULE|0 0 4 * * *|Watchtower update sched
-#Sandbox
+=OpenCode
+OPENCODE_PORT|4096|OpenCode port
+=Sandbox
 SANDBOX_MODEL|OpenCode default|sandbox model
 SANDBOX_TIMEOUT|900|seconds per sandbox run
 SANDBOX_MEMORY|4g|sandbox memory
 SANDBOX_CPUS|2|sandbox CPUs
+=Watchtower
+WATCHTOWER_SCHEDULE|0 0 4 * * *|Watchtower update sched
 #Migrate from an old OpenCode or AIDE setup
 EOF
 }
@@ -206,9 +253,9 @@ llama_default() { if [[ -e $GPU ]]; then echo server-vulkan; else echo server; f
 wanted() {
   local value default=none
   case $1 in
-    FLUTTER_VERSION) default=stable ;;
-    WATCHTOWER_VERSION) default=latest ;;
-    LLAMA_VERSION) default=$(llama_default) ;;
+    FLUTTER_VERS) default=stable ;;
+    WATCHTOWER_VERS) default=latest ;;
+    LLAMA_VERS) default=$(llama_default) ;;
   esac
   value=$(env_get "$1")
   [[ ${value:-$default} != none ]]
@@ -220,7 +267,7 @@ lookup() {
   current=$(env_get "$key")
   shown=${current:-$def}
   case $key in
-    LLAMA_VERSION) # Without a GPU the CPU image is saved, since compose.yaml defaults to Vulkan.
+    LLAMA_VERS) # Without a GPU the CPU image is saved, since compose.yaml defaults to Vulkan.
       if [[ ! -e $GPU ]]; then current=${current:-server}; shown=$current; fi ;;
     GIT_USER_NAME) current=${current:-$(git config --global user.name 2>/dev/null || true)}; shown=${current:-none} ;;
     GIT_USER_EMAIL) # A personal address from this computer is never offered: it would be in every commit.
@@ -238,9 +285,9 @@ lookup() {
 # A question that is left out: the part it belongs to is not installed.
 row_skipped() {
   case $1 in
-    WATCHTOWER_SCHEDULE) ! wanted WATCHTOWER_VERSION ;;
-    LLAMA_PORT) ! wanted LLAMA_VERSION ;;
-    WHISPER_PORT) ! wanted WHISPER_VERSION ;;
+    WATCHTOWER_SCHEDULE) ! wanted WATCHTOWER_VERS ;;
+    LLAMA_PORT) ! wanted LLAMA_VERS ;;
+    WHISPER_PORT) ! wanted WHISPER_VERS ;;
     *) return 1 ;;
   esac
 }
@@ -258,7 +305,7 @@ ask_one() {
   else
     printf -v prompt '%s%-*s (%s) [%s]: ' "$indent" "$width" "$help" "$key" "$shown"
   fi
-  if [[ $key == LLAMA_VERSION ]]; then
+  if [[ $key == LLAMA_VERS ]]; then
     box '' <<'EOF'
 llama.cpp version. Type one, or none to skip it:
     server-vulkan         GPU through Vulkan (AMD, Intel or NVIDIA)
@@ -289,13 +336,13 @@ EOF
   ask_valid "$prompt" "$current" valid_answer "$key"
   value=$ANSWER
   if [[ -n $REPLIED ]]; then TYPED_KEYS+=("$key"); fi
-  if [[ $key == LLAMA_VERSION && $value == latest ]]; then value=$(llama_default); fi
-  if [[ $key == *_VERSION && -n $value ]]; then value=$(version_tag "$key" "$value"); fi
+  if [[ $key == LLAMA_VERS && $value == latest ]]; then value=$(llama_default); fi
+  if [[ $key == *_VERS && -n $value ]]; then value=$(version_tag "$key" "$value"); fi
   env_set "$key" "$value"
 }
 
 # One layout for every step: labels are 25 wide, and the ":" ends in column COL_W after them.
-LABEL_W=25
+LABEL_W=23
 COL_W=43
 MINCOL=$COL_W
 
@@ -304,6 +351,7 @@ group_col() {
   local row key def help current shown need col=${MINCOL:-0}
   for row in "$@"; do
     IFS='|' read -r key def help <<<"$row"
+    [[ $key == =* ]] && continue
     row_skipped "$key" && continue
     lookup "$key" "$def"
     need=$(( ${#key} + 2 + 1 + ${#shown} + 3 ))
@@ -318,7 +366,21 @@ ask_group() {
   local indent=$1 width=$2 row col
   shift 2
   col=$(group_col "$@")
-  for row in "$@"; do ask_one "$row"; done
+  local -a rows=("$@")
+  local i j k
+  for i in "${!rows[@]}"; do
+    row=${rows[i]}
+    if [[ $row == =* ]]; then
+      # A heading is shown only when at least one question under it is asked.
+      for (( j = i + 1; j < ${#rows[@]}; j++ )); do
+        [[ ${rows[j]} == =* ]] && break
+        k=${rows[j]%%|*}
+        if ! row_skipped "$k"; then printf '  *** %s ***\n' "${row#=}"; break; fi
+      done
+    else
+      ask_one "$row"
+    fi
+  done
 }
 
 # Use this stack folder: its .env and compose.yaml. Answers typed so far go with it.
@@ -333,6 +395,7 @@ use_stack() {
   if [[ ! -f $dir/.env && -f .env ]]; then run cp -- .env "$dir/.env"; fi
   cd -- "$dir"
   STACK=$PWD
+  rename_old_names
   [[ -f .env ]] || fetch .env
   refresh_compose
   local i
@@ -342,6 +405,9 @@ use_stack() {
 
 # The settings only work with the matching compose.yaml. A changed one is kept as .bak.
 refresh_compose() {
+  local part
+  # The included files belong to the same version of the repository.
+  for part in "${PARTS[@]}"; do fetch "${part%%:*}/compose.yaml"; done
   if [[ ! -f compose.yaml ]]; then fetch compose.yaml; return 0; fi
   if (( DRY_RUN )); then printf '[dry-run] update compose.yaml\n'; return 0; fi
   cp -- compose.yaml compose.yaml.bak
@@ -353,15 +419,33 @@ refresh_compose() {
 # Step 2: where the stack is, then the folders.
 # The $PATH_HOME and $AIDE_HOME in the rows are shown as text.
 # shellcheck disable=SC2016
-folders_step() {
-  local dir col data=$STACK/aide
-  local -a BIND_ROWS=('PATH_CONFIG|$PATH_HOME/.config|settings' 'PATH_LOCAL|$PATH_HOME/.local|sessions and logs'
+# The bind mount questions. all=1 also lists the models folder, whatever is installed.
+BIND_ROWS=()
+# The $PATH_HOME in the rows is shown as text.
+# shellcheck disable=SC2016
+make_bind_rows() {
+  BIND_ROWS=('PATH_CONFIG|$PATH_HOME/.config|settings' 'PATH_LOCAL|$PATH_HOME/.local|sessions and logs'
     'PATH_CACHE|$PATH_HOME/.cache|cache' 'PATH_SECRETS|./.secrets|password files' 'PATH_SSH|$PATH_HOME/.ssh|SSH key'
     'PATH_OFFICE|$PATH_HOME/office|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code'
     'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SDKS|$PATH_HOME/sdks|SDKs')
-  if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then BIND_ROWS+=('PATH_MODELS|$PATH_HOME/models|local models'); fi
+  if [[ ${1:-} == all ]] || wanted LLAMA_VERS || wanted WHISPER_VERS; then BIND_ROWS+=('PATH_MODELS|$PATH_HOME/models|local models'); fi
+}
+
+# Steps 1 and 2 share one colon column: the one of the longest question in either.
+BIGCOL=0
+big_column() {
+  local data=$STACK/aide
+  make_bind_rows all
+  BIGCOL=$(group_col "${BIND_ROWS[@]}")
+}
+
+# The $AIDE_HOME in the rows is shown as text.
+# shellcheck disable=SC2016
+folders_step() {
+  local dir col data=$STACK/aide
+  make_bind_rows
   # The PATH_STACK line uses the colon column of the bind mounts below it.
-  col=$(group_col "${BIND_ROWS[@]}")
+  col=$(MINCOL=$BIGCOL group_col "${BIND_ROWS[@]}")
   printf '  What would you like as the full path to your AIDE docker stack?\n'
   ask_valid "$(printf '  %-*s (PATH_STACK)%*s[%s]: ' "$LABEL_W" '' "$((col - 12 - ${#STACK} - 3))" '' "$STACK")" "$STACK" valid_answer PATH_STACK
   dir=${ANSWER%/}
@@ -372,11 +456,11 @@ folders_step() {
   KEY_DIR=${KEY_DIR:-$(ssh_folder)}
 
   printf '  Bind mounts \n'
-  ask_group '    ' 23 "${BIND_ROWS[@]}"
+  ask_group '    ' $((LABEL_W - 2)) "${BIND_ROWS[@]}"
 
   printf '  OpenCode Internal XDG paths (Enter accepts the [default])\n'
   printf '          !!! STRONGLY RECOMMEND KEEPING DEFAULTS !!!\n'
-  ask_group '    ' 23 'AIDE_HOME|/home/aide|home inside AIDE' \
+  ask_group '    ' $((LABEL_W - 2)) 'AIDE_HOME|/home/aide|home inside AIDE' \
     'XDG_CONFIG_HOME|$AIDE_HOME/.config|settings inside AIDE' \
     'XDG_DATA_HOME|$AIDE_HOME/.local/share|data inside AIDE' \
     'XDG_STATE_HOME|$AIDE_HOME/.local/state|state inside AIDE' \
@@ -403,12 +487,14 @@ section() {
   local title=$1
   shift
   step "$title"
+  MINCOL=$COL_W
+  case $title in Containers|Folders*) (( BIGCOL )) || big_column; MINCOL=$BIGCOL ;; esac
   case $title in
     Folders*) folders_step; move_secrets ;;
     Migrate*) migrate_questions ;;
     Credentials) passwords; ask_group '  ' "$LABEL_W" "$@"; github_step ;;
     # every "(" sits in one column: 25 is the longest label
-    *) ask_group '  ' 25 "$@" ;;
+    *) ask_group '  ' "$LABEL_W" "$@" ;;
   esac
 }
 
@@ -420,9 +506,9 @@ check_system() {
   local name state dir stop rm
   local -a names=(aide aide_sandbox)
   act ok "docker and docker compose found"
-  if wanted LLAMA_VERSION; then names+=(llama_cpp); fi
-  if wanted WHISPER_VERSION; then names+=(whisper); fi
-  if wanted WATCHTOWER_VERSION; then names+=(watchtower); fi
+  if wanted LLAMA_VERS; then names+=(llama_cpp); fi
+  if wanted WHISPER_VERS; then names+=(whisper); fi
+  if wanted WATCHTOWER_VERS; then names+=(watchtower); fi
   for name in "${names[@]}"; do
     state=$(docker ps -a --filter "name=^${name}\$" --format '{{.Status}}' 2>/dev/null | head -n 1 || true)
     [[ -n $state ]] || continue
@@ -800,6 +886,7 @@ main() {
     echo "Found an install in $STACK: your values are the defaults."
     cp -- "$STACK/.env" "$TMP1/.env"
     cd -- "$TMP1"
+    rename_old_names
   else
     cd -- "$TMP1"
     fetch .env
@@ -807,10 +894,9 @@ main() {
 
   questions
 
-  local data profiles=''
+  local data
   data=$(home_folder)
-  if wanted LLAMA_VERSION; then
-    profiles=llama
+  if wanted LLAMA_VERS; then
     # compose.yaml passes the GPU to llama.cpp; without one, a harmless device takes its place.
     # The groups that own the GPU nodes on this computer (not fixed numbers).
     if [[ -e $GPU ]]; then
@@ -824,13 +910,14 @@ main() {
     if [[ ! -e $GPU ]]; then env_set LLAMA_DEVICE /dev/null
     elif [[ $(env_get LLAMA_DEVICE) == /dev/null ]]; then env_set LLAMA_DEVICE /dev/dri; fi
   fi
-  if wanted WHISPER_VERSION; then profiles+=${profiles:+,}whisper; fi
-  if wanted WATCHTOWER_VERSION; then profiles+=${profiles:+,}watchtower; fi
-  env_set COMPOSE_PROFILES "${profiles:-none}"
+  # Older installs used compose profiles for these parts; the include lines replace them.
+  if [[ -f .env && -z ${DRY_RUN##0} ]]; then sed -i '/^COMPOSE_PROFILES=/d' .env; fi
 
   step "Set up and start"
   echo "Checking"
   check_system
+  echo "Optional containers"
+  set_includes
   echo "Creating folders"
   local key sub dir
   local -a dirs=()
@@ -864,7 +951,7 @@ EOF
       as_root chown "$OWNER" "$dir"
     done
   fi
-  if wanted LLAMA_VERSION; then
+  if wanted LLAMA_VERS; then
     dir=$(env_get PATH_MODELS); dir=${dir:-$data/models}
     # llama.cpp is started with this preset file.
     if [[ ! -e $dir/models.ini ]]; then
@@ -895,9 +982,9 @@ EOF
   if (( START )); then
     echo "Starting AIDE"
     # Turning one off must also remove its container.
-    [[ ,$profiles, == *,llama,* ]] || run docker compose --profile llama rm -sf llama_cpp
-    [[ ,$profiles, == *,whisper,* ]] || run docker compose --profile whisper rm -sf whisper
-    [[ ,$profiles, == *,watchtower,* ]] || run docker compose --profile watchtower rm -sf watchtower
+    wanted LLAMA_VERS || drop_container llama_cpp
+    wanted WHISPER_VERS || drop_container whisper
+    wanted WATCHTOWER_VERS || drop_container watchtower
     act running "docker compose pull"
     run docker compose pull
     # A changed password or value needs new containers. This ends running sessions.
