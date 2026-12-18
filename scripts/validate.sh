@@ -36,6 +36,24 @@ valid_schedule() {
     valid_cron_field "${f[4]}" 1 12 && valid_cron_field "${f[5]}" 0 6
 }
 
+# A time zone: a name from the zone database, when this computer has one.
+valid_zone() {
+  [[ $1 =~ ^[A-Za-z0-9._+/-]+$ && $1 != *..* ]] || return 1
+  [[ ! -d /usr/share/zoneinfo ]] || [[ -f /usr/share/zoneinfo/$1 ]]
+}
+
+# A whole number, 1 or more.
+valid_count() { [[ $1 =~ ^[0-9]{1,9}$ ]] && ((10#$1>=1)); }
+
+# A number that may have decimals, above 0 (CPUs, such as 2 or 1.5).
+valid_cpus() { [[ $1 =~ ^[0-9]+(\.[0-9]+)?$ ]] && [[ $1 =~ [1-9] ]]; }
+
+# A memory size: a number with an optional b, k, m or g (4g, 512m).
+valid_size() { [[ $1 =~ ^[1-9][0-9]*[bkmgBKMG]?$ ]]; }
+
+# An email address, or none.
+valid_email() { [[ $1 == none ]] || [[ $1 =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; }
+
 valid_port() { [[ $1 =~ ^[0-9]{1,5}$ ]] && ((10#$1>=1 && 10#$1<=65535)); }
 
 # A version: an exact tag, "latest", or "none" for a part that can be left out.
@@ -68,6 +86,12 @@ valid_answer() {
     STAFF_REPO|FLUTTER_REPO) [[ $value =~ ^(https?://|git@)[^[:space:]]+$ ]] || problem="must be a git address, such as https://github.com/owner/name" ;;
     *_REPO) [[ $value =~ ^[a-z0-9][a-z0-9._/:-]*$ ]] || problem="must be an image name such as ghcr.io/owner/name" ;;
     *_VERS) valid_version "$key" "$value" || problem="is not a version; none works only for optional parts" ;;
+    TZ) valid_zone "$value" || problem="is not a time zone name, such as UTC or Europe/Paris" ;;
+    RESTART) case $value in no|always|unless-stopped|on-failure) ;; *) problem="must be no, always, unless-stopped or on-failure" ;; esac ;;
+    SANDBOX_TIMEOUT) valid_count "$value" || problem="must be a whole number of seconds, 1 or more" ;;
+    SANDBOX_CPUS) valid_cpus "$value" || problem="must be a number above 0, such as 2 or 1.5" ;;
+    SANDBOX_MEMORY) valid_size "$value" || problem="must be a size such as 4g or 512m" ;;
+    GIT_USER_EMAIL) valid_email "$value" || problem="must be an email address, or none" ;;
     *_PORT) valid_port "$value" || problem="must be a number from 1 to 65535" ;;
     WATCHTOWER_SCHEDULE) valid_schedule "$value" || problem="must be six crontab fields, each in range" ;;
   esac

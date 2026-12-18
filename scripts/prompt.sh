@@ -54,12 +54,20 @@ secret() {
   else
     prompt="$2 $hint: "
   fi
-  read -r -s -p "$prompt" value || true
-  printf '\n'
+  while :; do
+    read -r -s -p "$prompt" value || true
+    printf '\n'
+    # A password that is typed (not made for you) must be at least 8 characters.
+    if [[ ${4:-} == random && -n $value && ${#value} -lt 8 ]]; then
+      printf '  the password must be at least 8 characters\n'
+      continue
+    fi
+    break
+  done
   [[ -z $value && -s $1 ]] && return 0
   if [[ -z $value && ${4:-} == random ]]; then
     value=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
-    printf '  !! Your new web password (save it now): %s !!\n' "$value"
+    center "!! Your new web password (save it now): $value !!"
   fi
   [[ -z $value && -e $1 ]] && return 0
   if (( DRY_RUN )); then printf '[dry-run] write %s\n' "$1"; return 0; fi

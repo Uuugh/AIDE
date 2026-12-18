@@ -161,11 +161,11 @@ steps() {
 # What a step is about, in plain words.
 about() {
   case $1 in
-    Folders*) echo "compose.yaml and .env, into your stack folder" ;;
-    Credentials) echo "git config and web login" ;;
-    Server) echo "time zone, restarts, web port, sandbox limits" ;;
-    Containers) echo "AIDE and the optional containers: image and version" ;;
-    Migrate*) echo "copy sessions and files from an old setup (optional)" ;;
+    Folders*) echo "stack folder, bind mounts and paths inside AIDE" ;;
+    Credentials) echo "web login, git name and email, GitHub key" ;;
+    Server) echo "time zone, restarts, sandbox, updates" ;;
+    Containers) echo "select containers, repos, versions & ports" ;;
+    Migrate*) echo "copy sessions and files from an old setup" ;;
     Set*) echo "creates the folders and commands, starts AIDE" ;;
   esac
 }
@@ -181,13 +181,15 @@ This script installs AIDE, an OpenCode CLI and web page with:
   - AIDE-Staff agents and skills
 Overview of Steps:
 EOF
-  local width=0
+  local width=0 shown
   while IFS= read -r title; do
-    if (( ${#title} > width )); then width=${#title}; fi
+    shown=$title; [[ $title == Migrate ]] && shown='Migrate (optional)'
+    if (( ${#shown} > width )); then width=${#shown}; fi
   done < <(steps)
   while IFS= read -r title; do
     n=$((n + 1))
-    printf '  %2d. %-*s %s\n' "$n" "$width" "$title" "$(about "$title")"
+    shown=$title; [[ $title == Migrate ]] && shown='Migrate (optional)'
+    printf '  %2d. %-*s   %s\n' "$n" "$width" "$shown" "$(about "$title")"
   done < <(steps)
 }
 
@@ -203,6 +205,8 @@ step() {
   if [[ $title == Containers ]]; then hint=' (Enter accepts the [default], none=do not install)'; fi
   # The last step asks nothing.
   if (( n == total )); then hint=''; fi
+  # The overview uses the short title; the header says what the step does.
+  [[ $title == Migrate ]] && title="Migrate from an old OpenCode or AIDE setup"
   printf '\n[%s/%s] %s%s\n' "$n" "$total" "$title" "$hint"
 }
 
@@ -213,6 +217,7 @@ variables() {
 #Containers
 AIDE_REPO|ghcr.io/uuugh/aide-office|AIDE-Office repo
 AIDE_VERS|latest|AIDE-Office version
+OPENCODE_PORT|4096|OpenCode port
 STAFF_REPO|https://github.com/Uuugh/AIDE-Staff|agents/skills repo
 STAFF_VERS|latest|agents/skills version
 FLUTTER_REPO|https://github.com/flutter/flutter.git|Flutter repo
@@ -225,7 +230,7 @@ WHISPER_PORT|8081|Whisper port
 LLAMA_REPO|ghcr.io/ggml-org/llama.cpp|Llama.cpp repo
 LLAMA_VERS|server-vulkan|Llama.cpp version
 LLAMA_PORT|9931|Llama.cpp port
-#Folders and docker files
+#Folders & docker files
 #Credentials
 GIT_USER_NAME|none|git name (git config)
 GIT_USER_EMAIL|none|git email
@@ -233,16 +238,14 @@ GIT_USER_EMAIL|none|git email
 =AIDE
 TZ|UTC|time zone
 RESTART|unless-stopped|restart policy
-=OpenCode
-OPENCODE_PORT|4096|OpenCode port
 =Sandbox
 SANDBOX_MODEL|OpenCode default|sandbox model
-SANDBOX_TIMEOUT|900|seconds per sandbox run
+SANDBOX_TIMEOUT|900|sandbox seconds
 SANDBOX_MEMORY|4g|sandbox memory
 SANDBOX_CPUS|2|sandbox CPUs
 =Watchtower
-WATCHTOWER_SCHEDULE|0 0 4 * * *|Watchtower update sched
-#Migrate from an old OpenCode or AIDE setup
+WATCHTOWER_SCHEDULE|0 0 4 * * *|Watchtower schedule
+#Migrate
 EOF
 }
 
@@ -292,6 +295,37 @@ row_skipped() {
   esac
 }
 
+# key_note KEY: the box of help shown above the question for KEY, if it has one.
+key_note() {
+  case $1 in
+    LLAMA_VERS) box '' <<'EOF'
+llama.cpp version. Type one, or none to skip it:
+    server-vulkan         GPU through Vulkan (AMD, Intel or NVIDIA)
+    server                no GPU, runs on the CPU
+    server-vulkan-b13409  the same, pinned to one build
+    Other builds need extra compose settings. All of them:
+    https://github.com/ggml-org/llama.cpp/pkgs/container/llama.cpp
+EOF
+      ;;
+    GIT_USER_EMAIL) box '' <<'EOF'
+git email "none" is on purpose. A personal address found on this computer
+is never offered, because it would show in every commit.
+Every commit shows your email, also in public repos. Use your private one:
+    github.com -> Settings -> Emails -> "Keep my email addresses private"
+    The result looks like  ID+USERNAME@users.noreply.github.com
+EOF
+      ;;
+    WATCHTOWER_SCHEDULE) box '' <<'EOF'
+The scheduler crontab has six fields, in this order (* means every one):
+    second  minute  hour  day-of-month  month  day-of-week (0 = Sunday)
+    0 0 4 * * *     every day at 04:00
+    0 30 3 * * 0    every Sunday at 03:30
+    0 0 */6 * * *   every 6 hours
+EOF
+      ;;
+  esac
+}
+
 # Ask for one variable and save it. Enter keeps the value in [ ].
 # col is set by ask_group: the width of "(NAME) [default]:", so that every ":" lines up.
 ask_one() {
@@ -305,34 +339,7 @@ ask_one() {
   else
     printf -v prompt '%s%-*s (%s) [%s]: ' "$indent" "$width" "$help" "$key" "$shown"
   fi
-  if [[ $key == LLAMA_VERS ]]; then
-    box '' <<'EOF'
-llama.cpp version. Type one, or none to skip it:
-    server-vulkan         GPU through Vulkan (AMD, Intel or NVIDIA)
-    server                no GPU, runs on the CPU
-    server-vulkan-b13409  the same, pinned to one build
-    Other builds need extra compose settings. All of them:
-    https://github.com/ggml-org/llama.cpp/pkgs/container/llama.cpp
-EOF
-  fi
-  if [[ $key == GIT_USER_EMAIL ]]; then
-    box '' <<'EOF'
-git email "none" is on purpose. A personal address found on this computer
-is never offered, because it would show in every commit.
-Every commit shows your email, also in public repos. Use your private one:
-    github.com -> Settings -> Emails -> "Keep my email addresses private"
-    The result looks like  ID+USERNAME@users.noreply.github.com
-EOF
-  fi
-  if [[ $key == WATCHTOWER_SCHEDULE ]]; then
-    box '' <<'EOF'
-The scheduler crontab has six fields, in this order (* means every one):
-    second  minute  hour  day-of-month  month  day-of-week (0 = Sunday)
-    0 0 4 * * *     every day at 04:00
-    0 30 3 * * 0    every Sunday at 03:30
-    0 0 */6 * * *   every 6 hours
-EOF
-  fi
+  key_note "$key"
   ask_valid "$prompt" "$current" valid_answer "$key"
   value=$ANSWER
   if [[ -n $REPLIED ]]; then TYPED_KEYS+=("$key"); fi
@@ -341,8 +348,8 @@ EOF
   env_set "$key" "$value"
 }
 
-# One layout for every step: labels are 25 wide, and the ":" ends in column COL_W after them.
-LABEL_W=23
+# One layout for every step: labels are LABEL_W wide, and the ":" ends in column COL_W after them.
+LABEL_W=21
 COL_W=43
 MINCOL=$COL_W
 
@@ -375,7 +382,7 @@ ask_group() {
       for (( j = i + 1; j < ${#rows[@]}; j++ )); do
         [[ ${rows[j]} == =* ]] && break
         k=${rows[j]%%|*}
-        if ! row_skipped "$k"; then printf '  *** %s ***\n' "${row#=}"; break; fi
+        if ! row_skipped "$k"; then center "*** ${row#=} ***"; break; fi
       done
     else
       ask_one "$row"
@@ -458,13 +465,16 @@ folders_step() {
   printf '  Bind mounts \n'
   ask_group '    ' $((LABEL_W - 2)) "${BIND_ROWS[@]}"
 
-  printf '  OpenCode Internal XDG paths (Enter accepts the [default])\n'
-  printf '          !!! STRONGLY RECOMMEND KEEPING DEFAULTS !!!\n'
-  ask_group '    ' $((LABEL_W - 2)) 'AIDE_HOME|/home/aide|home inside AIDE' \
-    'XDG_CONFIG_HOME|$AIDE_HOME/.config|settings inside AIDE' \
-    'XDG_DATA_HOME|$AIDE_HOME/.local/share|data inside AIDE' \
-    'XDG_STATE_HOME|$AIDE_HOME/.local/state|state inside AIDE' \
-    'XDG_CACHE_HOME|$AIDE_HOME/.cache|cache inside AIDE'
+  printf '  OpenCode paths inside AIDE (Enter accepts the [default])\n'
+  box '' <<'EOF'
+These paths are inside the AIDE container, not on your computer.
+Keep the defaults unless you know why you need to change them.
+EOF
+  ask_group '    ' $((LABEL_W - 2)) 'AIDE_HOME|/home/aide|home' \
+    'XDG_CONFIG_HOME|$AIDE_HOME/.config|settings' \
+    'XDG_DATA_HOME|$AIDE_HOME/.local/share|data' \
+    'XDG_STATE_HOME|$AIDE_HOME/.local/state|state' \
+    'XDG_CACHE_HOME|$AIDE_HOME/.cache|cache'
 }
 
 # A later run may choose another password folder: the files go with it.
@@ -493,9 +503,16 @@ section() {
     Folders*) folders_step; move_secrets ;;
     Migrate*) migrate_questions ;;
     Credentials) passwords; ask_group '  ' "$LABEL_W" "$@"; github_step ;;
-    # every "(" sits in one column: 25 is the longest label
+    # every "(" sits in one column: LABEL_W is the longest label
     *) ask_group '  ' "$LABEL_W" "$@" ;;
   esac
+}
+
+# confirm TEXT: ask a yes question; yes unless the answer starts with n.
+confirm() {
+  local answer=''
+  read -r -p "    $1 [yes]: " answer || true
+  [[ $answer != [nN]* ]]
 }
 
 # act VERB WHAT [NOTE]: show one thing the script does.
@@ -503,7 +520,7 @@ act() { printf '  %-9s %s%s\n' "$1" "$2" "${3:+   ($3)}"; }
 
 # Docker works, and no other stack already uses a container name that this one needs.
 check_system() {
-  local name state dir stop rm
+  local name state dir
   local -a names=(aide aide_sandbox)
   act ok "docker and docker compose found"
   if wanted LLAMA_VERS; then names+=(llama_cpp); fi
@@ -516,11 +533,8 @@ check_system() {
     [[ $(realpath -m -- "$dir" 2>/dev/null || echo "$dir") == "$(realpath -- "$PWD")" ]] && continue
     printf '  There is already a "%s" (%s), from another stack.\n' "$name" "$state"
     printf '  Would you like this new container to replace it?\n'
-    stop='' rm=''
-    read -r -p "    docker container stop $name [yes]: " stop || true
-    if [[ $stop != [nN]* ]]; then run docker container stop "$name"; fi
-    read -r -p "    docker container rm $name [yes]: " rm || true
-    if [[ $rm != [nN]* ]]; then
+    if confirm "docker container stop $name"; then run docker container stop "$name"; fi
+    if confirm "docker container rm $name"; then
       run docker container rm "$name" || printf '  Could not remove %s: stop it first.\n' "$name"
     fi
   done
@@ -573,7 +587,7 @@ mig_item() {
   if [[ $ANSWER == yes ]]; then MIG_ITEMS+=("$key"); fi
 }
 
-# Step 6: only questions. Nothing is copied until the last step.
+# Step 5: only questions. Nothing is copied until the last step.
 migrate_questions() {
   MIG_ITEMS=()
   mig_ask "Migrate from an old setup? (non-destructive. copy only)" no valid_yesno
@@ -615,9 +629,16 @@ mig_copy() {
   local -a skip=()
   shift 2
   for n in "$@"; do skip+=(! -name "$n"); done
+  mig_cp "$src" "$dst" "${skip[@]}"
+}
+
+# mig_cp SRC DST FIND-TEST...: copy what find selects inside SRC into DST, never overwrite.
+mig_cp() {
+  local src=$1 dst=$2
+  shift 2
   act copying "$src -> $dst" "$(dusize "$src")"
   as_root mkdir -p -- "$dst"
-  as_root find "$src" -mindepth 1 -maxdepth 1 "${skip[@]}" -exec cp -an -- {} "$dst/" ';'
+  as_root find "$src" -mindepth 1 -maxdepth 1 "$@" -exec cp -an -- {} "$dst/" ';'
   as_root chown -R "$OWNER" "$dst"
   own_parents "$dst"
 }
@@ -630,10 +651,13 @@ containers_using() {
   done < <(docker ps -q 2>/dev/null) | awk -F'|' -v p="$1" '{ for (i = 2; i <= NF; i++) if ($i == p) { sub(/^\//, "", $1); print $1; break } }'
 }
 
+# The three files of the OpenCode database; they always go together.
+DB_FILES=(opencode.db opencode.db-wal opencode.db-shm)
+
 # The sessions: a snapshot of the database (works while it is in use), else a copy of its files.
 # A new empty database must not block it. The old -wal and -shm files never go next to a snapshot.
 mig_sessions() {
-  local src=$OLD_DATA/opencode/data dst=$1 ans bak mode=files move=yes f
+  local src=$OLD_DATA/opencode/data dst=$1 bak mode=files move=yes f
   # A snapshot is consistent even while the old container runs. Without python3, the files are copied.
   if command -v python3 >/dev/null 2>&1; then mode=snapshot; else
     act note "no python3: the database files are copied as they are; stop the old container first"
@@ -642,9 +666,7 @@ mig_sessions() {
   run docker compose stop aide >/dev/null 2>&1 || true
   if as_root test -e "$dst/opencode.db"; then
     printf '  There is already a database in the new place (%s).\n' "$(dusize "$dst/opencode.db")"
-    ans=''
-    read -r -p "    move it aside (kept in fresh-backup) and use the old one [yes]: " ans || true
-    [[ $ans != [nN]* ]] || move=no
+    confirm "move it aside (kept in fresh-backup) and use the old one" || move=no
   fi
   as_root mkdir -p -- "$dst"
   if [[ $move == yes ]]; then
@@ -652,7 +674,7 @@ mig_sessions() {
     if as_root test -e "$dst/opencode.db"; then
       act moving "the new database" "to $bak"
       as_root mkdir -p -- "$bak"
-      for f in opencode.db opencode.db-wal opencode.db-shm; do
+      for f in "${DB_FILES[@]}"; do
         if as_root test -e "$dst/$f"; then as_root mv -f -- "$dst/$f" "$bak/$f"; fi
       done
     fi
@@ -665,36 +687,31 @@ s.backup(d)
 d.close()' "$src/opencode.db" "$dst/opencode.db" || act failed "the snapshot; nothing was copied for the database"
     else
       # The three database files go together.
-      for f in opencode.db opencode.db-wal opencode.db-shm; do
+      for f in "${DB_FILES[@]}"; do
         if [[ -e $src/$f ]]; then act copying "$src/$f"; as_root cp -a -- "$src/$f" "$dst/$f"; fi
       done
     fi
   fi
-  mig_copy "$src" "$dst" opencode.db opencode.db-wal opencode.db-shm
+  mig_copy "$src" "$dst" "${DB_FILES[@]}"
   CHANGED=1
 }
 
 # The destination folder of a PATH_ setting, or its default inside the AIDE home folder.
 dest() { local d; d=$(env_get "PATH_$1"); printf '%s' "${d:-$2/$3}"; }
 
-# Last step: copy what was chosen in step 6.
+# Last step: copy what was chosen in step 5.
 migrate_copy() {
-  local data=$1 key
+  local data=$1 key local_dir
+  local_dir=$(dest LOCAL "$data" .local)
   [[ $MIG == yes && ${#MIG_ITEMS[@]} -gt 0 ]] || return 0
   echo "Copying from the old setup"
   SUDO_WHY="copy files that the old containers wrote as root"
   for key in "${MIG_ITEMS[@]}"; do
     case $key in
-      sessions) mig_sessions "$(dest LOCAL "$data" .local)/share/opencode" ;;
+      sessions) mig_sessions "$local_dir/share/opencode" ;;
       settings) mig_copy "$OLD_DATA/opencode/config" "$(dest CONFIG "$data" .config)/opencode" claude_auth github_ssh ;;
       claude) mig_copy "$OLD_DATA/opencode/config/claude_auth" "$data/.claude" ;;
-      state)
-        act copying "decisions and handoffs -> $(dest LOCAL "$data" .local)/state/aide"
-        as_root mkdir -p -- "$(dest LOCAL "$data" .local)/state/aide"
-        as_root find "$OLD_STACK/workspace/.agents/agents" -maxdepth 1 -type f '(' -name decisions.tsv -o -name '*-handoff.md' ')' \
-          -exec cp -an -- {} "$(dest LOCAL "$data" .local)/state/aide/" ';'
-        as_root chown -R "$OWNER" "$(dest LOCAL "$data" .local)/state/aide"
-        own_parents "$(dest LOCAL "$data" .local)/state/aide" ;;
+      state) mig_cp "$OLD_STACK/workspace/.agents/agents" "$local_dir/state/aide" -type f '(' -name decisions.tsv -o -name '*-handoff.md' ')' ;;
       work) mig_copy "$OLD_STACK/workspace/deliverables" "$(dest PROJECTS "$data" projects)/deliverables" ;;
       repo:*) mig_copy "$OLD_STACK/workspace/repo/${key#repo:}" "$(dest PROJECTS "$data" projects)/${key#repo:}" ;;
       models) mig_copy "$OLD_SSD/models" "$(dest MODELS "$data" models)" ;;
@@ -708,14 +725,12 @@ migrate_copy() {
 
 # The old setup's containers may hold its database and ports. Offer to stop them.
 old_containers_check() {
-  local name stop
+  local name
   [[ $MIG == yes ]] || return 0
   while IFS= read -r name; do
     [[ -n $name ]] || continue
     printf '  WARNING   the old "%s" is running. It may hold your sessions database and ports.\n' "$name"
-    stop=''
-    read -r -p "    docker container stop $name [yes]: " stop || true
-    if [[ $stop != [nN]* ]]; then run docker container stop "$name"; fi
+    if confirm "docker container stop $name"; then run docker container stop "$name"; fi
   done < <(docker ps --filter "label=com.docker.compose.project.working_dir=$OLD_STACK" --format '{{.Names}}' 2>/dev/null)
 }
 

@@ -3,6 +3,14 @@
 # CHANGED is read by install.sh.
 # shellcheck disable=SC2034
 
+# center TEXT: print TEXT in the middle of the 78-wide boxes (which start one space in).
+center() {
+  local text=$1 pad
+  pad=$(( (78 - ${#text}) / 2 ))
+  (( pad >= 0 )) || pad=0
+  printf '%*s%s\n' "$((pad + 1))" '' "$text"
+}
+
 say() { printf '\n== %s\n' "$*"; }
 
 run() {
@@ -41,13 +49,13 @@ box() {
   printf -v stars '%*s' "$((width + 4))" ''
   stars=${stars// /*}
   # box '' leaves out the blank line above the box.
-  printf '%s%s\n' "${1-$'\n'}" "$stars"
+  printf '%s %s\n' "${1-$'\n'}" "$stars"
   # A line that starts with ! is printed bare, without stars, so that it can be copied.
   for line in "${lines[@]}"; do
     if [[ $line == !* ]]; then printf '%s\n' "${line#!}"
-    else printf '* %-*s *\n' "$width" "$line"; fi
+    else printf ' * %-*s *\n' "$width" "$line"; fi
   done
-  printf '%s\n' "$stars"
+  printf ' %s\n' "$stars"
 }
 
 # Value of KEY in .env, without quotes. Empty if not set.
