@@ -181,7 +181,7 @@ LLAMA_VERSION|server-vulkan|llama.cpp version
 WHISPER_VERSION|none|whisper version
 #Folders and docker files
 #Credentials
-GIT_USER_NAME|none|git name ("git config --global user.name")
+GIT_USER_NAME|none|git name (git config)
 GIT_USER_EMAIL|none|git email
 #Server
 TZ|UTC|time zone
@@ -294,11 +294,14 @@ EOF
   env_set "$key" "$value"
 }
 
-# ask_group INDENT WIDTH ROW...
-# The ":" of every question ends in one column, unless a default is long (a path or a web address).
-ask_group() {
-  local indent=$1 width=$2 row key def help current shown need col=0
-  shift 2
+# One layout for every step: labels are 25 wide, and the ":" ends in column COL_W after them.
+LABEL_W=25
+COL_W=43
+MINCOL=$COL_W
+
+# group_col ROW...: the column where the ":" of this group ends, counted from "(NAME)".
+group_col() {
+  local row key def help current shown need col=${MINCOL:-0}
   for row in "$@"; do
     IFS='|' read -r key def help <<<"$row"
     row_skipped "$key" && continue
@@ -306,7 +309,15 @@ ask_group() {
     need=$(( ${#key} + 2 + 1 + ${#shown} + 3 ))
     (( need > col )) && col=$need
   done
-  (( col <= 40 )) || col=0
+  printf '%s' "$col"
+}
+
+# ask_group INDENT WIDTH ROW...
+# The ":" of every question in the group ends in one column.
+ask_group() {
+  local indent=$1 width=$2 row col
+  shift 2
+  col=$(group_col "$@")
   for row in "$@"; do ask_one "$row"; done
 }
 
@@ -343,9 +354,16 @@ refresh_compose() {
 # The $PATH_HOME and $AIDE_HOME in the rows are shown as text.
 # shellcheck disable=SC2016
 folders_step() {
-  local dir
+  local dir col data=$STACK/aide
+  local -a BIND_ROWS=('PATH_CONFIG|$PATH_HOME/.config|settings' 'PATH_LOCAL|$PATH_HOME/.local|sessions and logs'
+    'PATH_CACHE|$PATH_HOME/.cache|cache' 'PATH_SECRETS|./.secrets|password files' 'PATH_SSH|$PATH_HOME/.ssh|SSH key'
+    'PATH_OFFICE|$PATH_HOME/office|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code'
+    'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SDKS|$PATH_HOME/sdks|SDKs')
+  if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then BIND_ROWS+=('PATH_MODELS|$PATH_HOME/models|local models'); fi
+  # The PATH_STACK line uses the colon column of the bind mounts below it.
+  col=$(group_col "${BIND_ROWS[@]}")
   printf '  What would you like as the full path to your AIDE docker stack?\n'
-  ask_valid "                            (PATH_STACK) [$STACK]: " "$STACK" valid_answer PATH_STACK
+  ask_valid "$(printf '  %-*s (PATH_STACK)%*s[%s]: ' "$LABEL_W" '' "$((col - 12 - ${#STACK} - 3))" '' "$STACK")" "$STACK" valid_answer PATH_STACK
   dir=${ANSWER%/}
   use_stack "$dir"
   data=$(home_folder)
@@ -354,14 +372,7 @@ folders_step() {
   KEY_DIR=${KEY_DIR:-$(ssh_folder)}
 
   printf '  Bind mounts \n'
-  ask_group '    ' 23 'PATH_CONFIG|$PATH_HOME/.config|settings' \
-    'PATH_LOCAL|$PATH_HOME/.local|sessions and logs' 'PATH_CACHE|$PATH_HOME/.cache|cache' \
-    'PATH_SECRETS|./.secrets|password files' 'PATH_SSH|$PATH_HOME/.ssh|SSH key' \
-    'PATH_OFFICE|$PATH_HOME/office|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code' \
-    'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SDKS|$PATH_HOME/sdks|SDKs'
-  if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then
-    ask_group '    ' 23 'PATH_MODELS|$PATH_HOME/models|local models'
-  fi
+  ask_group '    ' 23 "${BIND_ROWS[@]}"
 
   printf '  OpenCode Internal XDG paths (Enter accepts the [default])\n'
   printf '          !!! STRONGLY RECOMMEND KEEPING DEFAULTS !!!\n'
@@ -395,7 +406,7 @@ section() {
   case $title in
     Folders*) folders_step; move_secrets ;;
     Migrate*) migrate_questions ;;
-    Credentials) passwords; ask_group '  ' 25 "$@"; github_step ;;
+    Credentials) passwords; ask_group '  ' "$LABEL_W" "$@"; github_step ;;
     # every "(" sits in one column: 25 is the longest label
     *) ask_group '  ' 25 "$@" ;;
   esac
@@ -440,12 +451,12 @@ web_line() {
   printf '  (user name: opencode)\n'
 }
 
-# A migration question: every ":" sits in column 62, the end of the first question.
+# A migration question: its ":" sits in the column of the other steps (2 + LABEL_W + 1 + COL_W).
 # A longer line just gets one space.
 mig_ask() {
   local label=$1 default=$2 check=$3 end pad
   end="[${default:-none found}]:"
-  pad=$((62 - 2 - ${#label} - ${#end}))
+  pad=$((2 + LABEL_W + 1 + COL_W - 2 - ${#label} - ${#end}))
   (( pad >= 1 )) || pad=1
   local prompt
   printf -v prompt '  %s%*s%s ' "$label" "$pad" '' "$end"
@@ -709,8 +720,9 @@ passwords() {
   secrets=$(env_get PATH_SECRETS); secrets=${secrets:-./.secrets}
   run mkdir -p -- "$secrets"
   run chmod 700 "$secrets"
-  printf '  opencode user name        (hardcoded by OpenCode): opencode\n'
-  secret "$secrets/opencode_password" "  opencode password         (opencode_password)" "auto-generated" random
+  # Printed like a question, but nothing is asked: OpenCode only accepts this user name.
+  printf '  %-*s %s%*s[opencode]: opencode\n' "$LABEL_W" "opencode user name" "(hardcoded by OpenCode)" "$((COL_W - 23 - 11))" ''
+  secret "$secrets/opencode_password" "$(printf '  %-*s ' "$LABEL_W" "opencode password")" "auto-generated" random "(opencode_password)" "$COL_W"
   if (( ! DRY_RUN )) && [[ ! -s $secrets/opencode_password ]]; then
     rm -f -- "$secrets/opencode_password"
     die "the web password cannot be empty"

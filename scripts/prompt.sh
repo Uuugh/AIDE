@@ -44,11 +44,17 @@ pick() {
   ask_valid "  $label$list [$default]: " "$default" valid_choice "$label" "$n"
 }
 
-# secret FILE "Question" "default shown" [random]. Enter keeps the current value.
+# secret FILE "label" "default shown" [random] ["(NAME)" COLUMN]. Enter keeps the current value.
+# With NAME and COLUMN, the ":" ends in that column, like the other questions.
 secret() {
-  local value='' hint=" [$3]"
-  [[ -s $1 ]] && hint=' [keep the current one]'
-  read -r -s -p "$2$hint: " value || true
+  local value='' hint="[$3]" prompt
+  [[ -s $1 ]] && hint='[keep the current one]'
+  if [[ -n ${5:-} ]]; then
+    printf -v prompt '%s%s%*s%s: ' "$2" "$5" "$((${6:-0} - ${#5} - ${#hint} - 1))" '' "$hint"
+  else
+    prompt="$2 $hint: "
+  fi
+  read -r -s -p "$prompt" value || true
   printf '\n'
   [[ -z $value && -s $1 ]] && return 0
   if [[ -z $value && ${4:-} == random ]]; then
