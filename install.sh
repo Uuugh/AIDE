@@ -184,6 +184,8 @@ GIT_USER_EMAIL|none|git email
 #Server
 TZ|UTC|time zone
 OPENCODE_PORT|4096|OpenCode port
+LLAMA_PORT|9931|Llama.cpp port
+WHISPER_PORT|8081|Whisper port
 RESTART|unless-stopped|restart policy
 WATCHTOWER_SCHEDULE|0 0 4 * * *|Watchtower update sched
 #Sandbox
@@ -236,6 +238,8 @@ ask_one() {
   local key def help value='' current shown prompt
   IFS='|' read -r key def help <<<"$1"
   if [[ $key == WATCHTOWER_SCHEDULE ]] && ! wanted WATCHTOWER_VERSION; then return 0; fi
+  if [[ $key == LLAMA_PORT ]] && ! wanted LLAMA_VERSION; then return 0; fi
+  if [[ $key == WHISPER_PORT ]] && ! wanted WHISPER_VERSION; then return 0; fi
   lookup "$key" "$def"
   printf -v prompt '%s%-*s (%s) [%s]: ' "$indent" "$width" "$help" "$key" "$shown"
   if [[ $key == LLAMA_VERSION ]]; then
@@ -327,14 +331,11 @@ folders_step() {
   printf '  Bind mounts \n'
   ask_group '    ' 23 'PATH_CONFIG|$PATH_HOME/.config|settings' \
     'PATH_LOCAL|$PATH_HOME/.local|sessions and logs' 'PATH_CACHE|$PATH_HOME/.cache|cache' \
-    'PATH_SSH|$PATH_HOME/.ssh|SSH key' \
+    'PATH_SECRETS|./.secrets|password files' 'PATH_SSH|$PATH_HOME/.ssh|SSH key' \
     'PATH_OFFICE|$PATH_HOME/office|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code' \
-    'PATH_SDKS|$PATH_HOME/sdks|SDKs' \
-    'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SECRETS|./.secrets|password files'
+    'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SDKS|$PATH_HOME/sdks|SDKs'
   if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then
     ask_group '    ' 23 'PATH_MODELS|$PATH_HOME/models|local models'
-    if wanted LLAMA_VERSION; then ask_group '    ' 23 'LLAMA_PORT|9931|Local (llama) port'; fi
-    if wanted WHISPER_VERSION; then ask_group '    ' 23 'WHISPER_PORT|8081|whisper port'; fi
   fi
 
   printf '  OpenCode Internal XDG paths (Enter accepts the [default])\n'
@@ -414,12 +415,14 @@ web_line() {
   printf '  (user name: opencode)\n'
 }
 
-# A question whose "[default]:" ends in the same column on every line.
+# A migration question: every ":" sits in column 62, the end of the first question.
+# A longer line just gets one space.
 mig_ask() {
-  local label=$1 default=$2 check=$3 end pad prompt
-  end="[$default]:"
-  pad=$((78 - ${#label} - ${#end}))
+  local label=$1 default=$2 check=$3 end pad
+  end="[${default:-none found}]:"
+  pad=$((62 - 2 - ${#label} - ${#end}))
   (( pad >= 1 )) || pad=1
+  local prompt
   printf -v prompt '  %s%*s%s ' "$label" "$pad" '' "$end"
   ask_valid "$prompt" "$default" "$check"
 }
@@ -463,12 +466,12 @@ migrate_questions() {
   mig_item settings "Copy OpenCode settings" "opencode/config" "$OLD_DATA/opencode/config" yes
   mig_item claude "Copy the Claude login" "claude_auth" "$OLD_DATA/opencode/config/claude_auth" yes
   mig_item state "Copy decisions and handoffs" "workspace/.agents" "$OLD_STACK/workspace/.agents/agents" yes
-  mig_item work "Copy deliverables" "workspace/deliverables" "$OLD_STACK/workspace/deliverables" yes
+  mig_item work "Copy deliverables" "deliverables" "$OLD_STACK/workspace/deliverables" yes
   local r
   for r in "$OLD_STACK"/workspace/repo/*/; do
     [[ -d $r ]] || continue
     r=${r%/}
-    mig_item "repo:${r##*/}" "Copy repo ${r##*/}" "workspace/repo" "$r" yes
+    mig_item "repo:${r##*/}" "Copy repo ${r##*/}" "repo" "$r" yes
   done
   mig_item models "Copy local models" "$OLD_SSD/models" "$OLD_SSD/models" no
 }
