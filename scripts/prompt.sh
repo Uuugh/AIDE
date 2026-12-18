@@ -13,11 +13,22 @@ ask() {
 # ask_valid "Prompt" DEFAULT CHECK [ARG...]: ask until CHECK ARG... VALUE accepts.
 # Sets ANSWER (Enter gives DEFAULT) and REPLIED (what was typed).
 ask_valid() {
-  local prompt=$1 default=$2 reply more
+  local prompt=$1 default=$2 reply more sure
   shift 2
   while :; do
     more=1 reply=''
     read -r -p "$prompt" reply || more=0
+    # ~ is the home folder of the person running this script. Show it, and ask.
+    # shellcheck disable=SC2088  # a typed ~ is text here
+    if [[ $reply == '~' || $reply == '~/'* ]]; then
+      reply=$HOME${reply#\~}
+      sure=''
+      read -r -p "  ~ is your home folder. Use $reply ? [yes]: " sure || true
+      if [[ $sure == [nN]* ]]; then
+        (( more )) || die "no valid answer for: $prompt"
+        continue
+      fi
+    fi
     ANSWER=${reply:-$default}
     REPLIED=$reply
     "$@" "$ANSWER" && return 0

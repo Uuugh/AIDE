@@ -64,20 +64,27 @@ fetch() {
 
 # Make the GitHub SSH key once, in the folder that becomes ~/.ssh inside AIDE.
 github_key() {
-  local dir=$1
+  local dir=$1 x=as_root
   PUBKEY=
+  SUDO_WHY="make the GitHub key and give it to user $OWNER"
+  # User 1000 in a folder that is theirs needs no root.
+  if [[ -w $dir ]] && (( $(id -u) == 1000 )); then x=run; fi
   if (( DRY_RUN )); then printf '[dry-run] make a key in %s\n' "$dir"; return 0; fi
   if ! command -v ssh-keygen >/dev/null 2>&1; then echo "ssh-keygen is missing: no GitHub key made"; return 0; fi
-  if ! as_root test -f "$dir/id_ed25519"; then
-    as_root ssh-keygen -q -t ed25519 -N '' -C aide -f "$dir/id_ed25519"
+  if ! $x test -f "$dir/id_ed25519"; then
+    $x ssh-keygen -q -t ed25519 -N '' -C aide -f "$dir/id_ed25519"
   fi
-  if ! as_root test -e "$dir/config"; then
+  if ! $x test -e "$dir/config"; then
     printf '%s\n' 'Host github.com' '  IdentityFile ~/.ssh/id_ed25519' '  IdentitiesOnly yes' \
-      '  StrictHostKeyChecking yes' | as_root tee "$dir/config" >/dev/null
+      '  StrictHostKeyChecking yes' | $x tee "$dir/config" >/dev/null
   fi
-  PUBKEY=$(as_root cat "$dir/id_ed25519.pub")
+  PUBKEY=$($x cat "$dir/id_ed25519.pub")
   local file
-  for file in "$dir/id_ed25519" "$dir/id_ed25519.pub" "$dir/config"; do as_root chown "$OWNER" "$file"; done
+  if [[ $x == as_root ]]; then
+    for file in "$dir/id_ed25519" "$dir/id_ed25519.pub" "$dir/config"; do as_root chown "$OWNER" "$file"; done
+  fi
+  SUDO_WHY=''
+
 }
 
 github_help() {
@@ -309,8 +316,9 @@ folders_step() {
   printf '  Bind mounts \n'
   ask_group '    ' 23 'PATH_CONFIG|$PATH_HOME/.config|settings' \
     'PATH_LOCAL|$PATH_HOME/.local|sessions and logs' 'PATH_CACHE|$PATH_HOME/.cache|cache' \
+    'PATH_SSH|$PATH_HOME/.ssh|SSH key' \
     'PATH_OFFICE|$PATH_HOME/office|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code' \
-    'PATH_SDKS|$PATH_HOME/sdks|SDKs' 'PATH_SSH|$PATH_HOME/.ssh|SSH key' \
+    'PATH_SDKS|$PATH_HOME/sdks|SDKs' \
     'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SECRETS|./.secrets|password files'
   if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then
     ask_group '    ' 23 'PATH_MODELS|$PATH_HOME/models|local models'
@@ -360,7 +368,7 @@ act() { printf '  %-9s %s%s\n' "$1" "$2" "${3:+   ($3)}"; }
 
 # Docker works, and no other stack already uses a container name that this one needs.
 check_system() {
-  local name state dir
+  local name state dir stop rm
   local -a names=(aide aide_sandbox)
   act ok "docker and docker compose found"
   if wanted LLAMA_VERSION; then names+=(llama_cpp); fi
@@ -371,8 +379,15 @@ check_system() {
     [[ -n $state ]] || continue
     dir=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$name" 2>/dev/null || true)
     [[ $(realpath -m -- "$dir" 2>/dev/null || echo "$dir") == "$(realpath -- "$PWD")" ]] && continue
-    printf '  WARNING   a container named %s already exists ("%s") and is not from this stack.\n' "$name" "$state"
-    printf '            The new one would clash. Remove the old one first:  docker stop %s && docker rm %s\n' "$name" "$name"
+    printf '  There is already a "%s" (%s), from another stack.\n' "$name" "$state"
+    printf '  Would you like this new container to replace it?\n'
+    stop='' rm=''
+    read -r -p "    docker container stop $name [yes]: " stop || true
+    if [[ $stop != [nN]* ]]; then run docker container stop "$name"; fi
+    read -r -p "    docker container rm $name [yes]: " rm || true
+    if [[ $rm != [nN]* ]]; then
+      run docker container rm "$name" || printf '  Could not remove %s: stop it first.\n' "$name"
+    fi
   done
 }
 
@@ -457,7 +472,9 @@ passwords() {
     if [[ -O $file ]]; then run chmod 600 "$file"; fi
   done
   # The sandbox runs as uid 1000 and must read its own key.
+  SUDO_WHY="give the password files to user $OWNER"
   (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$secrets/sandbox_api_key" "$secrets/sandbox_auth"
+  SUDO_WHY=''
 }
 
 questions() {
@@ -563,6 +580,7 @@ The remaining items need root (sudo) to create:
   - models.ini
   - the owner of the folders, if you are not user 1000
 EOF
+    SUDO_OK=1
     (( DRY_RUN )) || sudo -v
   fi
   act creating "$office" "root-owned, read-only for agents"

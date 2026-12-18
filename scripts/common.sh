@@ -12,8 +12,23 @@ run() {
     "$@"
   fi
 }
+# Say why root is needed, once, before sudo asks for the password.
 # AIDE_AS_USER pretends to be another user, for tests.
-as_root() { if (( ${AIDE_AS_USER:-$EUID} == 0 )); then run "$@"; else run sudo "$@"; fi; }
+SUDO_OK=0
+SUDO_WHY=''
+ensure_sudo() {
+  if (( ${AIDE_AS_USER:-$EUID} == 0 || DRY_RUN || SUDO_OK )); then return 0; fi
+  if ! sudo -n true 2>/dev/null; then
+    printf '%s\n' "Root (sudo) is needed to $1." "Your sudo password is asked next." | box
+  fi
+  sudo -v
+  SUDO_OK=1
+}
+as_root() {
+  if (( ${AIDE_AS_USER:-$EUID} == 0 )); then run "$@"; return; fi
+  ensure_sudo "${SUDO_WHY:-finish this step}"
+  run sudo "$@"
+}
 
 # Instructions the user needs at this point, in a box of stars.
 box() {
@@ -63,5 +78,8 @@ add_alias() {
   grep -qs "^alias $1=" "$BASHRC" && return 0
   if (( DRY_RUN )); then printf '[dry-run] add to %s: %s\n' "$BASHRC" "$line"; return 0; fi
   if [[ -w $BASHRC ]]; then printf '%s\n' "$line" >> "$BASHRC"
-  else printf '%s\n' "$line" | sudo tee -a "$BASHRC" >/dev/null; fi
+  else
+    ensure_sudo "add the aide- commands to $BASHRC"
+    printf '%s\n' "$line" | sudo tee -a "$BASHRC" >/dev/null
+  fi
 }
