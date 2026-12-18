@@ -617,8 +617,9 @@ EOF
   say "Done"
   echo "Run this script again to change a value."
   web_line "$(env_get OPENCODE_PORT | grep . || echo 4096)"
+  printf 'To load the bashrc aliases created during this installation either open a new shell or run:\n  source %s\n' "$BASHRC"
   cat <<'LIST'
-Aliases (open a new shell first):
+Aliases:
   aide-cli           OpenCode in the terminal
   aide-staff-update  update the agents and skills
   aide-sandbox       try code you do not trust
