@@ -235,15 +235,29 @@ lookup() {
   esac
 }
 
+# A question that is left out: the part it belongs to is not installed.
+row_skipped() {
+  case $1 in
+    WATCHTOWER_SCHEDULE) ! wanted WATCHTOWER_VERSION ;;
+    LLAMA_PORT) ! wanted LLAMA_VERSION ;;
+    WHISPER_PORT) ! wanted WHISPER_VERSION ;;
+    *) return 1 ;;
+  esac
+}
+
 # Ask for one variable and save it. Enter keeps the value in [ ].
+# col is set by ask_group: the width of "(NAME) [default]:", so that every ":" lines up.
 ask_one() {
-  local key def help value='' current shown prompt
+  local key def help value='' current shown prompt left right
   IFS='|' read -r key def help <<<"$1"
-  if [[ $key == WATCHTOWER_SCHEDULE ]] && ! wanted WATCHTOWER_VERSION; then return 0; fi
-  if [[ $key == LLAMA_PORT ]] && ! wanted LLAMA_VERSION; then return 0; fi
-  if [[ $key == WHISPER_PORT ]] && ! wanted WHISPER_VERSION; then return 0; fi
+  if row_skipped "$key"; then return 0; fi
   lookup "$key" "$def"
-  printf -v prompt '%s%-*s (%s) [%s]: ' "$indent" "$width" "$help" "$key" "$shown"
+  if (( ${col:-0} )); then
+    left="($key)" right="[$shown]:"
+    printf -v prompt '%s%-*s %s%*s%s ' "$indent" "$width" "$help" "$left" "$((col - ${#left} - ${#right}))" '' "$right"
+  else
+    printf -v prompt '%s%-*s (%s) [%s]: ' "$indent" "$width" "$help" "$key" "$shown"
+  fi
   if [[ $key == LLAMA_VERSION ]]; then
     box '' <<'EOF'
 llama.cpp version. Type one, or none to skip it:
@@ -281,9 +295,18 @@ EOF
 }
 
 # ask_group INDENT WIDTH ROW...
+# The ":" of every question ends in one column, unless a default is long (a path or a web address).
 ask_group() {
-  local indent=$1 width=$2 row
+  local indent=$1 width=$2 row key def help current shown need col=0
   shift 2
+  for row in "$@"; do
+    IFS='|' read -r key def help <<<"$row"
+    row_skipped "$key" && continue
+    lookup "$key" "$def"
+    need=$(( ${#key} + 2 + 1 + ${#shown} + 3 ))
+    (( need > col )) && col=$need
+  done
+  (( col <= 40 )) || col=0
   for row in "$@"; do ask_one "$row"; done
 }
 
