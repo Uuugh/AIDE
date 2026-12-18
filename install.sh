@@ -564,7 +564,7 @@ migrate_copy() {
           -exec cp -an -- {} "$(dest LOCAL "$data" .local)/state/aide/" ';'
         as_root chown -R "$OWNER" "$(dest LOCAL "$data" .local)/state/aide" ;;
       work) mig_copy "$OLD_STACK/workspace/deliverables" "$(dest PROJECTS "$data" projects)/deliverables" ;;
-      repo:*) mig_copy "$OLD_STACK/workspace/repo/${key#repo:}" "$(dest PROJECTS "$data" projects)/repo/${key#repo:}" ;;
+      repo:*) mig_copy "$OLD_STACK/workspace/repo/${key#repo:}" "$(dest PROJECTS "$data" projects)/${key#repo:}" ;;
       models) mig_copy "$OLD_SSD/models" "$(dest MODELS "$data" models)" ;;
     esac
   done
