@@ -9,4 +9,3 @@ LICENSE
 scripts
 .secrets
 install.sh
-aide-migrate.sh

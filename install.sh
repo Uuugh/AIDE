@@ -6,6 +6,11 @@ set -euo pipefail
 RAW=https://raw.githubusercontent.com/Uuugh/AIDE-Office/main
 STACK=
 BASE=
+MIG=no
+OLD_STACK=
+OLD_DATA=
+OLD_SSD=
+MIG_ITEMS=()
 # Without a GPU, llama.cpp runs its CPU image. AIDE_GPU names another folder, for tests.
 GPU=${AIDE_GPU:-/dev/dri}
 TMP1=
@@ -119,6 +124,7 @@ about() {
     Server) echo "time zone, web page port, restarts" ;;
     Versions) echo "which AIDE, agents and Flutter you get" ;;
     Sandbox) echo "limits for trying code you do not trust" ;;
+    Migrate*) echo "copy sessions and files from an old setup (optional)" ;;
     Set*) echo "creates the folders and commands, starts AIDE" ;;
   esac
 }
@@ -134,9 +140,13 @@ This script installs AIDE, an OpenCode CLI and web page with:
   - AIDE-Staff agents and skills
 Overview of Steps:
 EOF
+  local width=0
+  while IFS= read -r title; do
+    if (( ${#title} > width )); then width=${#title}; fi
+  done < <(steps)
   while IFS= read -r title; do
     n=$((n + 1))
-    printf '  %2d. %-24s %s\n' "$n" "$title" "$(about "$title")"
+    printf '  %2d. %-*s %s\n' "$n" "$width" "$title" "$(about "$title")"
   done < <(steps)
 }
 
@@ -181,6 +191,7 @@ SANDBOX_MODEL|OpenCode default|sandbox model
 SANDBOX_TIMEOUT|900|seconds per sandbox run
 SANDBOX_MEMORY|4g|sandbox memory
 SANDBOX_CPUS|2|sandbox CPUs
+#Migrate from an old OpenCode or AIDE setup
 EOF
 }
 
@@ -357,6 +368,7 @@ section() {
   step "$title"
   case $title in
     Folders*) folders_step; move_secrets ;;
+    Migrate*) migrate_questions ;;
     Credentials) passwords; ask_group '  ' 25 "$@"; github_step ;;
     # every "(" sits in one column: 25 is the longest label
     *) ask_group '  ' 25 "$@" ;;
@@ -389,6 +401,7 @@ check_system() {
       run docker container rm "$name" || printf '  Could not remove %s: stop it first.\n' "$name"
     fi
   done
+  old_containers_check
 }
 
 # The address of this server, for the last lines.
@@ -396,9 +409,159 @@ web_line() {
   local host ip
   host=$(hostname 2>/dev/null || true)
   ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
-  printf '\nWeb page: http://%s:%s' "${host:-localhost}" "$1"
+  printf 'Web page: http://%s:%s' "${host:-localhost}" "$1"
   if [[ -n $ip ]]; then printf '  or  http://%s:%s' "$ip" "$1"; fi
   printf '  (user name: opencode)\n'
+}
+
+# A question whose "[default]:" ends in the same column on every line.
+mig_ask() {
+  local label=$1 default=$2 check=$3 end pad prompt
+  end="[$default]:"
+  pad=$((78 - ${#label} - ${#end}))
+  (( pad >= 1 )) || pad=1
+  printf -v prompt '  %s%*s%s ' "$label" "$pad" '' "$end"
+  ask_valid "$prompt" "$default" "$check"
+}
+
+old_env() { sed -n "s/^$1=//p" "$OLD_STACK/.env" 2>/dev/null | tail -n 1 | sed 's/^"\(.*\)"$/\1/'; }
+dusize() { local n; n=$(du -sh -- "$1" 2>/dev/null | cut -f1 || true); printf '%s' "${n:-size unknown}"; }
+
+# An old setup's folder: from its containers, else a compose.yaml under home that uses OpenCode.
+find_old_stack() {
+  local n wd f
+  for n in opencode aide; do
+    wd=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$n" 2>/dev/null || true)
+    if [[ -n $wd && -d $wd && $(realpath -- "$wd") != "$(realpath -- "$STACK")" ]]; then printf '%s' "$wd"; return 0; fi
+  done
+  while IFS= read -r f; do
+    if grep -q '/.local/share/opencode' "$f" 2>/dev/null; then dirname -- "$f"; return 0; fi
+  done < <(find "$HOME" -maxdepth 3 -name compose.yaml -not -path "$STACK/*" 2>/dev/null)
+}
+
+# Ask about one item to copy. Items whose source does not exist are not offered.
+mig_item() {
+  local key=$1 label=$2 shown=$3 src=$4 default=$5
+  [[ -e $src ]] || return 0
+  printf -v label '%-27s (%s, %s)' "$label" "$shown" "$(dusize "$src")"
+  mig_ask "$label" "$default" valid_yesno
+  if [[ $ANSWER == yes ]]; then MIG_ITEMS+=("$key"); fi
+}
+
+# Step 6: only questions. Nothing is copied until the last step.
+migrate_questions() {
+  MIG_ITEMS=()
+  mig_ask "Migrate from an old setup? (non-destructive. copy only)" no valid_yesno
+  MIG=$ANSWER
+  [[ $MIG == yes ]] || return 0
+  mig_ask "Old stack folder" "$(find_old_stack || true)" valid_folder
+  OLD_STACK=${ANSWER%/}
+  mig_ask "Old data folder (MNT_DOCKER in its .env)" "$(old_env MNT_DOCKER)" valid_folder
+  OLD_DATA=${ANSWER%/}
+  OLD_SSD=$(old_env MNT_SSD)
+  mig_item sessions "Copy sessions and logins" "opencode/data" "$OLD_DATA/opencode/data" yes
+  mig_item settings "Copy OpenCode settings" "opencode/config" "$OLD_DATA/opencode/config" yes
+  mig_item claude "Copy the Claude login" "claude_auth" "$OLD_DATA/opencode/config/claude_auth" yes
+  mig_item state "Copy decisions and handoffs" "workspace/.agents" "$OLD_STACK/workspace/.agents/agents" yes
+  mig_item work "Copy deliverables" "workspace/deliverables" "$OLD_STACK/workspace/deliverables" yes
+  local r
+  for r in "$OLD_STACK"/workspace/repo/*/; do
+    [[ -d $r ]] || continue
+    r=${r%/}
+    mig_item "repo:${r##*/}" "Copy repo ${r##*/}" "workspace/repo" "$r" yes
+  done
+  mig_item models "Copy local models" "$OLD_SSD/models" "$OLD_SSD/models" no
+}
+
+# mig_copy SRC DST [NAME...]: copy what is inside SRC into DST, leave out NAME, never overwrite.
+# Old containers wrote as root, so this may need sudo.
+mig_copy() {
+  local src=$1 dst=$2 n
+  local -a skip=()
+  shift 2
+  for n in "$@"; do skip+=(! -name "$n"); done
+  act copying "$src -> $dst" "$(dusize "$src")"
+  as_root mkdir -p -- "$dst"
+  as_root find "$src" -mindepth 1 -maxdepth 1 "${skip[@]}" -exec cp -an -- {} "$dst/" ';'
+  as_root chown -R "$OWNER" "$dst"
+}
+
+# The destination folder of a PATH_ setting, or its default inside the AIDE home folder.
+dest() { local d; d=$(env_get "PATH_$1"); printf '%s' "${d:-$2/$3}"; }
+
+# Last step: copy what was chosen in step 6.
+migrate_copy() {
+  local data=$1 key
+  [[ $MIG == yes && ${#MIG_ITEMS[@]} -gt 0 ]] || return 0
+  echo "Copying from the old setup"
+  SUDO_WHY="copy files that the old containers wrote as root"
+  for key in "${MIG_ITEMS[@]}"; do
+    case $key in
+      sessions) mig_copy "$OLD_DATA/opencode/data" "$(dest LOCAL "$data" .local)/share/opencode" ;;
+      settings) mig_copy "$OLD_DATA/opencode/config" "$(dest CONFIG "$data" .config)/opencode" claude_auth github_ssh ;;
+      claude) mig_copy "$OLD_DATA/opencode/config/claude_auth" "$data/.claude" ;;
+      state)
+        act copying "decisions and handoffs -> $(dest LOCAL "$data" .local)/state/aide"
+        as_root mkdir -p -- "$(dest LOCAL "$data" .local)/state/aide"
+        as_root find "$OLD_STACK/workspace/.agents/agents" -maxdepth 1 -type f '(' -name decisions.tsv -o -name '*-handoff.md' ')' \
+          -exec cp -an -- {} "$(dest LOCAL "$data" .local)/state/aide/" ';'
+        as_root chown -R "$OWNER" "$(dest LOCAL "$data" .local)/state/aide" ;;
+      work) mig_copy "$OLD_STACK/workspace/deliverables" "$(dest PROJECTS "$data" projects)/deliverables" ;;
+      repo:*) mig_copy "$OLD_STACK/workspace/repo/${key#repo:}" "$(dest PROJECTS "$data" projects)/repo/${key#repo:}" ;;
+      models) mig_copy "$OLD_SSD/models" "$(dest MODELS "$data" models)" ;;
+    esac
+  done
+  SUDO_WHY=''
+  if [[ " ${MIG_ITEMS[*]} " == *" sessions "* ]]; then
+    act note "your sessions belong to the folder /workspace; check that the web page lists them"
+  fi
+}
+
+# The old setup's containers may hold its database and ports. Offer to stop them.
+old_containers_check() {
+  local name stop
+  [[ $MIG == yes ]] || return 0
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    printf '  WARNING   the old "%s" is running. It may hold your sessions database and ports.\n' "$name"
+    stop=''
+    read -r -p "    docker container stop $name [yes]: " stop || true
+    if [[ $stop != [nN]* ]]; then run docker container stop "$name"; fi
+  done < <(docker ps --filter "label=com.docker.compose.project.working_dir=$OLD_STACK" --format '{{.Names}}' 2>/dev/null)
+}
+
+# The last lines: delete this installer, look for a newer one, or leave it.
+finish_menu() {
+  local self=${1:-${BASH_SOURCE[0]}} tmp
+  printf '\nA new installer may always be downloaded with:\ncurl -fsSLO %s/install.sh\n' "$RAW"
+  [[ -f $self && ( -t 0 || -n ${AIDE_MENU:-} ) ]] || return 0
+  cat <<'MENU'
+
+Would you like to
+  1. delete this installer?
+  2. check for a newer installer and run if available?
+  3. nothing. leave the installer where it is
+MENU
+  ask_valid "  Choice [1]: " 1 valid_choice Choice 3
+  case $ANSWER in
+    1)
+      if [[ -n $SOURCE ]]; then echo "  Not deleted: --source."; else rm -f -- "$self"; echo "  Deleted $self"; fi ;;
+    2)
+      tmp=$(mktemp)
+      if ! curl -fsSL -o "$tmp" "$RAW/install.sh"; then echo "  Could not download the installer."; rm -f -- "$tmp"; return 0; fi
+      if cmp -s "$tmp" "$self"; then
+        echo "  This is already the newest installer."
+      elif [[ -n $SOURCE ]]; then
+        echo "  A newer installer was found. Not replaced: --source."
+      else
+        echo "  A newer installer was found. Replacing this one and running it."
+        cat "$tmp" > "$self.new"; chmod --reference="$self" "$self.new" 2>/dev/null || true
+        mv -f -- "$self.new" "$self"
+        rm -f -- "$tmp"
+        exec bash "$self"
+      fi
+      rm -f -- "$tmp" ;;
+  esac
 }
 
 # The stack folder of an earlier install, else the default one.
@@ -607,10 +770,16 @@ EOF
   move_key "$ssh_dir"
   github_key "$ssh_dir"
 
+  migrate_copy "$data"
+
   echo "Adding shortcuts"
-  act adding "aide-move-staff, aide-cli, aide-staff-update, aide-sandbox" "to $BASHRC"
-  fetch aide-migrate.sh
-  add_alias aide-move-staff "sudo bash $PWD/aide-migrate.sh --new $data"
+  act adding "aide-cli, aide-staff-update, aide-sandbox" "to $BASHRC"
+  if grep -qs '^alias aide-move-staff=' "$BASHRC"; then
+    act removing "the old alias aide-move-staff" "its script is gone"
+    SUDO_WHY="remove the old alias from $BASHRC"
+    as_root sed -i '/^alias aide-move-staff=/d' "$BASHRC"
+    SUDO_WHY=''
+  fi
   add_alias aide-cli "docker exec -it -u aide aide opencode"
   add_alias aide-staff-update "docker exec -u root aide aide-office-update"
   add_alias aide-sandbox "docker compose -f $PWD/compose.yaml run --rm sandbox"
@@ -633,16 +802,16 @@ EOF
     fi
   fi
   say "Done"
-  echo "Run this script again to change a value."
   web_line "$(env_get OPENCODE_PORT | grep . || echo 4096)"
-  printf 'To load the bashrc aliases created during this installation either open a new shell or run:\n  source %s\n' "$BASHRC"
+  printf 'To load the bashrc aliases created during installation either open a new shell or run:\n  source %s\n' "$BASHRC"
   cat <<'LIST'
 Aliases:
   aide-cli           OpenCode in the terminal
   aide-staff-update  update the agents and skills
   aide-sandbox       try code you do not trust
-  aide-move-staff    copy data from an older setup: --projects DIR
 LIST
+  finish_menu
 }
 
-main "$@"
+# Run main only when this file is run, so that a test can load the functions.
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

@@ -9,6 +9,7 @@ curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE-Office/main/install.sh
 bash install.sh
 ```
 It asks in six steps, each value with a default: versions, folders, credentials, server and sandbox, then it starts AIDE. The stack goes in `~/aide_stack` and your files in `aide` inside it. **Run it again any time to change a value**; it finds the earlier install and Enter keeps each value.
+Coming from an older OpenCode or AIDE setup? Say yes at "Migrate" (step 6): it copies, never deletes, and you choose each item.
 The first start takes several minutes. Then open `http://HOST:4096` and log in as `opencode` with your password.
 
 llama.cpp (needs a GPU, on by default) and whisper speech-to-text (off by default) are optional; type `none` at their version to leave them out. Whisper has no password, so it is reachable only from the server itself and from AIDE, at `http://whisper:8081`.
@@ -60,7 +61,6 @@ Containers
 | `aide-staff-update` | gets the latest agents and skills |
 | `aide-sandbox` | runs one job in a throwaway AIDE |
 | `aide-sandbox login` | signs the sandbox in to ChatGPT again |
-| `aide-move-staff --projects DIR` | copies decisions, handoffs, deliverables and repos from an older `/workspace` folder; originals stay |
 
 ## Update
 ```sh

@@ -74,6 +74,9 @@ valid_answer() {
   return 1
 }
 
+valid_yesno() { [[ $1 == yes || $1 == no ]] || { printf '  must be yes or no\n'; return 1; }; }
+valid_folder() { [[ -d $1 ]] || { printf '  not a folder: %s\n' "${1:-(empty)}"; return 1; }; }
+
 # valid_choice LABEL COUNT VALUE: a number from 1 to COUNT.
 valid_choice() {
   [[ $3 =~ ^[1-9]$ ]] && (($3<=$2)) && return 0
