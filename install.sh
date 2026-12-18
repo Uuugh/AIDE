@@ -4,6 +4,8 @@
 set -euo pipefail
 
 RAW=https://raw.githubusercontent.com/Uuugh/AIDE-Office/main
+# Where this file is, before any cd. Empty when it is not a file (bash <(curl ...)).
+SELF=$(realpath -- "${BASH_SOURCE[0]}" 2>/dev/null || true)
 STACK=
 BASE=
 MIG=no
@@ -489,6 +491,58 @@ mig_copy() {
   as_root chown -R "$OWNER" "$dst"
 }
 
+# Names of running containers that have the folder $1 mounted.
+containers_using() {
+  local id
+  while IFS= read -r id; do
+    docker inspect -f '{{.Name}}|{{range .Mounts}}{{.Source}}|{{end}}' "$id" 2>/dev/null
+  done < <(docker ps -q 2>/dev/null) | awk -F'|' -v p="$1" '{ for (i = 2; i <= NF; i++) if ($i == p) { sub(/^\//, "", $1); print $1; break } }'
+}
+
+# The sessions: a snapshot of the database (works while it is in use), else a copy of its files.
+# A new empty database must not block it. The old -wal and -shm files never go next to a snapshot.
+mig_sessions() {
+  local src=$OLD_DATA/opencode/data dst=$1 ans bak mode=files move=yes f
+  # A snapshot is consistent even while the old container runs. Without python3, the files are copied.
+  if command -v python3 >/dev/null 2>&1; then mode=snapshot; else
+    act note "no python3: the database files are copied as they are; stop the old container first"
+  fi
+  # The new AIDE holds its own database; it must be stopped before that is moved.
+  run docker compose stop aide >/dev/null 2>&1 || true
+  if as_root test -e "$dst/opencode.db"; then
+    printf '  There is already a database in the new place (%s).\n' "$(dusize "$dst/opencode.db")"
+    ans=''
+    read -r -p "    move it aside (kept in fresh-backup) and use the old one [yes]: " ans || true
+    [[ $ans != [nN]* ]] || move=no
+  fi
+  as_root mkdir -p -- "$dst"
+  if [[ $move == yes ]]; then
+    bak=$dst/fresh-backup
+    if as_root test -e "$dst/opencode.db"; then
+      act moving "the new database" "to $bak"
+      as_root mkdir -p -- "$bak"
+      for f in opencode.db opencode.db-wal opencode.db-shm; do
+        if as_root test -e "$dst/$f"; then as_root mv -f -- "$dst/$f" "$bak/$f"; fi
+      done
+    fi
+    if [[ $mode == snapshot ]]; then
+      act snapshot "$src/opencode.db" "a consistent copy while it runs"
+      as_root python3 -I -c 'import sqlite3, sys
+s = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+d = sqlite3.connect(sys.argv[2])
+s.backup(d)
+d.close()' "$src/opencode.db" "$dst/opencode.db" || act failed "the snapshot; nothing was copied for the database"
+    else
+      # The three database files go together.
+      for f in opencode.db opencode.db-wal opencode.db-shm; do
+        if [[ -e $src/$f ]]; then act copying "$src/$f"; as_root cp -a -- "$src/$f" "$dst/$f"; fi
+      done
+    fi
+  fi
+  mig_copy "$src" "$dst" opencode.db opencode.db-wal opencode.db-shm
+  CHANGED=1
+}
+
 # The destination folder of a PATH_ setting, or its default inside the AIDE home folder.
 dest() { local d; d=$(env_get "PATH_$1"); printf '%s' "${d:-$2/$3}"; }
 
@@ -500,7 +554,7 @@ migrate_copy() {
   SUDO_WHY="copy files that the old containers wrote as root"
   for key in "${MIG_ITEMS[@]}"; do
     case $key in
-      sessions) mig_copy "$OLD_DATA/opencode/data" "$(dest LOCAL "$data" .local)/share/opencode" ;;
+      sessions) mig_sessions "$(dest LOCAL "$data" .local)/share/opencode" ;;
       settings) mig_copy "$OLD_DATA/opencode/config" "$(dest CONFIG "$data" .config)/opencode" claude_auth github_ssh ;;
       claude) mig_copy "$OLD_DATA/opencode/config/claude_auth" "$data/.claude" ;;
       state)
@@ -535,7 +589,7 @@ old_containers_check() {
 
 # The last lines: delete this installer, look for a newer one, or leave it.
 finish_menu() {
-  local self=${1:-${BASH_SOURCE[0]}} tmp
+  local self=${1:-} tmp
   printf '\nA new installer may always be downloaded with:\ncurl -fsSLO %s/install.sh\n' "$RAW"
   [[ -f $self && ( -t 0 || -n ${AIDE_MENU:-} ) ]] || return 0
   cat <<'MENU'
@@ -817,7 +871,7 @@ Aliases:
   aide-staff-update  update the agents and skills
   aide-sandbox       try code you do not trust
 LIST
-  finish_menu
+  finish_menu "$SELF"
 }
 
 # Run main only when this file is run, so that a test can load the functions.
