@@ -162,7 +162,7 @@ LLAMA_VERSION|server-vulkan|llama.cpp version
 WHISPER_VERSION|none|whisper version
 #Folders and docker files
 #Credentials
-GIT_USER_NAME|none|git name
+GIT_USER_NAME|none|git name ("git config --global user.name")
 GIT_USER_EMAIL|none|git email
 #Server
 TZ|UTC|time zone
@@ -230,6 +230,15 @@ llama.cpp version. Type one, or none to skip it:
     https://github.com/ggml-org/llama.cpp/pkgs/container/llama.cpp
 EOF
   fi
+  if [[ $key == GIT_USER_EMAIL ]]; then
+    box '' <<'EOF'
+git email "none" is on purpose. A personal address found on this computer
+is never offered, because it would show in every commit.
+Every commit shows your email, also in public repos. Use your private one:
+    github.com -> Settings -> Emails -> "Keep my email addresses private"
+    The result looks like  ID+USERNAME@users.noreply.github.com
+EOF
+  fi
   if [[ $key == WATCHTOWER_SCHEDULE ]]; then
     box '' <<'EOF'
 The scheduler crontab has six fields, in this order (* means every one):
@@ -241,18 +250,10 @@ EOF
   fi
   ask_valid "$prompt" "$current" valid_answer "$key"
   value=$ANSWER
-  if [[ -n $REPLIED ]]; then typed=1; TYPED_KEYS+=("$key"); fi
+  if [[ -n $REPLIED ]]; then TYPED_KEYS+=("$key"); fi
   if [[ $key == LLAMA_VERSION && $value == latest ]]; then value=$(llama_default); fi
   if [[ $key == *_VERSION && -n $value ]]; then value=$(version_tag "$key" "$value"); fi
   env_set "$key" "$value"
-  if [[ $key == GIT_USER_EMAIL ]]; then
-    box '' <<'EOF'
-In GitHub, every commit shows your email, also in public repos.
-Optional, but we recommend using a private email:
-    github.com -> Settings -> Emails -> "Keep my email addresses private"
-    The result looks like  ID+USERNAME@users.noreply.github.com
-EOF
-  fi
 }
 
 # ask_group INDENT WIDTH ROW...
@@ -299,7 +300,6 @@ folders_step() {
   printf '  What would you like as the full path to your AIDE docker stack?\n'
   ask_valid "                            (PATH_STACK) [$STACK]: " "$STACK" valid_answer PATH_STACK
   dir=${ANSWER%/}
-  if [[ -n $REPLIED ]]; then typed=1; fi
   use_stack "$dir"
   data=$(home_folder)
   SECRETS_BEFORE=${SECRETS_BEFORE:-$(env_get PATH_SECRETS)}
@@ -314,7 +314,7 @@ folders_step() {
     'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SECRETS|./.secrets|password files'
   if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then
     ask_group '    ' 23 'PATH_MODELS|$PATH_HOME/models|local models'
-    if wanted LLAMA_VERSION; then ask_group '    ' 23 'LLAMA_PORT|8080|Local (llama) port'; fi
+    if wanted LLAMA_VERSION; then ask_group '    ' 23 'LLAMA_PORT|9931|Local (llama) port'; fi
     if wanted WHISPER_VERSION; then ask_group '    ' 23 'WHISPER_PORT|8081|whisper port'; fi
   fi
 
@@ -342,25 +342,48 @@ move_secrets() {
   fi
 }
 
-# One step: ask each of its values. After a change, confirm before moving on.
+# One step: ask each of its values.
 section() {
-  local title=$1 typed next
+  local title=$1
   shift
   step "$title"
-  while :; do
-    typed=0
-    case $title in
-      Folders*) folders_step ;;
-      Credentials) passwords; ask_group '  ' 25 "$@"; github_step ;;
-      # every "(" sits in one column: 25 is the longest label
-      *) ask_group '  ' 25 "$@" ;;
-    esac
-    (( typed )) || break
-    next=
-    read -r -p "Move on? (no = ask this step again) [yes]: " next || true
-    [[ $next == [nN]* ]] || break
+  case $title in
+    Folders*) folders_step; move_secrets ;;
+    Credentials) passwords; ask_group '  ' 25 "$@"; github_step ;;
+    # every "(" sits in one column: 25 is the longest label
+    *) ask_group '  ' 25 "$@" ;;
+  esac
+}
+
+# act VERB WHAT [NOTE]: show one thing the script does.
+act() { printf '  %-9s %s%s\n' "$1" "$2" "${3:+   ($3)}"; }
+
+# Docker works, and no other stack already uses a container name that this one needs.
+check_system() {
+  local name state dir
+  local -a names=(aide aide_sandbox)
+  act ok "docker and docker compose found"
+  if wanted LLAMA_VERSION; then names+=(llama_cpp); fi
+  if wanted WHISPER_VERSION; then names+=(whisper); fi
+  if wanted WATCHTOWER_VERSION; then names+=(watchtower); fi
+  for name in "${names[@]}"; do
+    state=$(docker ps -a --filter "name=^${name}\$" --format '{{.Status}}' 2>/dev/null | head -n 1 || true)
+    [[ -n $state ]] || continue
+    dir=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$name" 2>/dev/null || true)
+    [[ $(realpath -m -- "$dir" 2>/dev/null || echo "$dir") == "$(realpath -- "$PWD")" ]] && continue
+    printf '  WARNING   a container named %s already exists ("%s") and is not from this stack.\n' "$name" "$state"
+    printf '            The new one would clash. Remove the old one first:  docker stop %s && docker rm %s\n' "$name" "$name"
   done
-  if [[ $title == Folders* ]]; then move_secrets; fi
+}
+
+# The address of this server, for the last lines.
+web_line() {
+  local host ip
+  host=$(hostname 2>/dev/null || true)
+  ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+  printf '\nWeb page: http://%s:%s' "${host:-localhost}" "$1"
+  if [[ -n $ip ]]; then printf '  or  http://%s:%s' "$ip" "$1"; fi
+  printf '  (user name: opencode)\n'
 }
 
 # The stack folder of an earlier install, else the default one.
@@ -412,7 +435,7 @@ passwords() {
   secrets=$(env_get PATH_SECRETS); secrets=${secrets:-./.secrets}
   run mkdir -p -- "$secrets"
   run chmod 700 "$secrets"
-  printf '  opencode user name        (hardcoded by OpenCode and cannot be changed) : opencode\n'
+  printf '  opencode user name        (hardcoded by OpenCode): opencode\n'
   secret "$secrets/opencode_password" "  opencode password         (opencode_password)" "auto-generated" random
   if (( ! DRY_RUN )) && [[ ! -s $secrets/opencode_password ]]; then
     rm -f -- "$secrets/opencode_password"
@@ -501,6 +524,15 @@ main() {
   if wanted LLAMA_VERSION; then
     profiles=llama
     # compose.yaml passes the GPU to llama.cpp; without one, a harmless device takes its place.
+    # The groups that own the GPU nodes on this computer (not fixed numbers).
+    if [[ -e $GPU ]]; then
+      local card render
+      card=$(find "$GPU" -maxdepth 1 -name 'card*' 2>/dev/null | sort | head -n 1 || true)
+      render=$(find "$GPU" -maxdepth 1 -name 'renderD*' 2>/dev/null | sort | head -n 1 || true)
+      [[ -z $card ]] || env_set LLAMA_GID_VIDEO "$(stat -c %g "$card")"
+      [[ -z $render ]] || env_set LLAMA_GID_RENDER "$(stat -c %g "$render")"
+      env_set LLAMA_GIDLIST "$(env_get LLAMA_GID_VIDEO),$(env_get LLAMA_GID_RENDER)"
+    fi
     if [[ ! -e $GPU ]]; then env_set LLAMA_DEVICE /dev/null
     elif [[ $(env_get LLAMA_DEVICE) == /dev/null ]]; then env_set LLAMA_DEVICE /dev/dri; fi
   fi
@@ -509,27 +541,48 @@ main() {
   env_set COMPOSE_PROFILES "${profiles:-none}"
 
   step "Set up and start"
+  echo "Checking"
+  check_system
   echo "Creating folders"
   local key sub dir
-  for key in CONFIG:.config LOCAL:.local CACHE:.cache PROJECTS:projects SDKS:sdks SSH:.ssh MODELS:models SANDBOX:sandbox OFFICE:office; do
+  local -a dirs=()
+  for key in CONFIG:.config LOCAL:.local CACHE:.cache PROJECTS:projects SDKS:sdks SSH:.ssh MODELS:models SANDBOX:sandbox; do
     sub=${key#*:}; key=${key%%:*}
     dir=$(env_get "PATH_$key"); dir=${dir:-$data/$sub}
+    dirs+=("$dir")
+    if [[ $key == SSH ]]; then act creating "$dir" "mode 700"; else act creating "$dir"; fi
     run mkdir -p -- "$dir"
-    if [[ $key == OFFICE ]]; then
-      as_root chown root:root "$dir"
-    else
-      (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$dir"
-    fi
-    if [[ $key == SSH ]]; then as_root chmod 700 "$dir"; fi
+    if [[ $key == SSH ]]; then run chmod 700 "$dir" 2>/dev/null || as_root chmod 700 "$dir"; fi
   done
-  if wanted LLAMA_VERSION || wanted WHISPER_VERSION; then
-    dir=$(env_get PATH_MODELS); dir=${dir:-$data/models}
-    run mkdir -p -- "$dir"
-    (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$dir"
-    # llama.cpp is started with this preset file.
-    if wanted LLAMA_VERSION && [[ ! -e $dir/models.ini ]]; then as_root touch "$dir/models.ini"; fi
+  local office
+  office=$(env_get PATH_OFFICE); office=${office:-$data/office}
+  if (( ${AIDE_AS_USER:-$EUID} != 0 )); then
+    box '' <<'EOF'
+The remaining items need root (sudo) to create:
+  - the office folder (root-owned, so agents cannot change their own rules)
+  - models.ini
+  - the owner of the folders, if you are not user 1000
+EOF
+    (( DRY_RUN )) || sudo -v
   fi
-  (( $(id -u) == 1000 )) || as_root chown "$OWNER" "$data"
+  act creating "$office" "root-owned, read-only for agents"
+  as_root mkdir -p -- "$office"
+  as_root chown root:root "$office"
+  act chown "$office" "root:root"
+  if (( $(id -u) != 1000 )); then
+    for dir in "${dirs[@]}" "$data"; do
+      act chown "$dir" "$OWNER"
+      as_root chown "$OWNER" "$dir"
+    done
+  fi
+  if wanted LLAMA_VERSION; then
+    dir=$(env_get PATH_MODELS); dir=${dir:-$data/models}
+    # llama.cpp is started with this preset file.
+    if [[ ! -e $dir/models.ini ]]; then
+      act creating "$dir/models.ini" "root"
+      as_root touch "$dir/models.ini"
+    fi
+  fi
 
   local ssh_dir
   ssh_dir=$(ssh_folder)
@@ -537,6 +590,7 @@ main() {
   github_key "$ssh_dir"
 
   echo "Adding shortcuts"
+  act adding "aide-move-staff, aide-cli, aide-staff-update, aide-sandbox" "to $BASHRC"
   fetch aide-migrate.sh
   add_alias aide-move-staff "sudo bash $PWD/aide-migrate.sh --new $data"
   add_alias aide-cli "docker exec -it -u aide aide opencode"
@@ -549,13 +603,20 @@ main() {
     [[ ,$profiles, == *,llama,* ]] || run docker compose --profile llama rm -sf llama_cpp
     [[ ,$profiles, == *,whisper,* ]] || run docker compose --profile whisper rm -sf whisper
     [[ ,$profiles, == *,watchtower,* ]] || run docker compose --profile watchtower rm -sf watchtower
+    act running "docker compose pull"
     run docker compose pull
     # A changed password or value needs new containers. This ends running sessions.
-    if (( CHANGED )); then run docker compose up -d --force-recreate; else run docker compose up -d; fi
+    if (( CHANGED )); then
+      act running "docker compose up -d --force-recreate"
+      run docker compose up -d --force-recreate
+    else
+      act running "docker compose up -d"
+      run docker compose up -d
+    fi
   fi
   say "Done"
   echo "Run this script again to change a value."
-  printf '\nWeb page: http://HOST:%s  (user name: opencode)\n' "$(env_get OPENCODE_PORT | grep . || echo 4096)"
+  web_line "$(env_get OPENCODE_PORT | grep . || echo 4096)"
   cat <<'LIST'
 Aliases (open a new shell first):
   aide-cli           OpenCode in the terminal

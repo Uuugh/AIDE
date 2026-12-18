@@ -12,7 +12,8 @@ run() {
     "$@"
   fi
 }
-as_root() { if (( EUID == 0 )); then run "$@"; else run sudo "$@"; fi; }
+# AIDE_AS_USER pretends to be another user, for tests.
+as_root() { if (( ${AIDE_AS_USER:-$EUID} == 0 )); then run "$@"; else run sudo "$@"; fi; }
 
 # Instructions the user needs at this point, in a box of stars.
 box() {
