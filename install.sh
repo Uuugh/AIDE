@@ -478,6 +478,16 @@ migrate_questions() {
   mig_item models "Copy local models" "$OLD_SSD/models" "$OLD_SSD/models" no
 }
 
+# Folders that sudo created on the way to $1 (below the AIDE home folder) belong to the user, not root.
+own_parents() {
+  local d
+  d=$(dirname -- "$1")
+  while [[ -n ${data:-} && $d == "$data"/* ]]; do
+    as_root chown "$OWNER" "$d"
+    d=$(dirname -- "$d")
+  done
+}
+
 # mig_copy SRC DST [NAME...]: copy what is inside SRC into DST, leave out NAME, never overwrite.
 # Old containers wrote as root, so this may need sudo.
 mig_copy() {
@@ -489,6 +499,7 @@ mig_copy() {
   as_root mkdir -p -- "$dst"
   as_root find "$src" -mindepth 1 -maxdepth 1 "${skip[@]}" -exec cp -an -- {} "$dst/" ';'
   as_root chown -R "$OWNER" "$dst"
+  own_parents "$dst"
 }
 
 # Names of running containers that have the folder $1 mounted.
@@ -562,7 +573,8 @@ migrate_copy() {
         as_root mkdir -p -- "$(dest LOCAL "$data" .local)/state/aide"
         as_root find "$OLD_STACK/workspace/.agents/agents" -maxdepth 1 -type f '(' -name decisions.tsv -o -name '*-handoff.md' ')' \
           -exec cp -an -- {} "$(dest LOCAL "$data" .local)/state/aide/" ';'
-        as_root chown -R "$OWNER" "$(dest LOCAL "$data" .local)/state/aide" ;;
+        as_root chown -R "$OWNER" "$(dest LOCAL "$data" .local)/state/aide"
+        own_parents "$(dest LOCAL "$data" .local)/state/aide" ;;
       work) mig_copy "$OLD_STACK/workspace/deliverables" "$(dest PROJECTS "$data" projects)/deliverables" ;;
       repo:*) mig_copy "$OLD_STACK/workspace/repo/${key#repo:}" "$(dest PROJECTS "$data" projects)/${key#repo:}" ;;
       models) mig_copy "$OLD_SSD/models" "$(dest MODELS "$data" models)" ;;
