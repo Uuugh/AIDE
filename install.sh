@@ -564,13 +564,17 @@ MENU
   esac
 }
 
-# The stack folder of an earlier install, else the default one.
+# The stack folder of an earlier install: its container, this folder, or a search under home.
 find_stack() {
-  local dir
+  local dir f
   dir=$(docker inspect aide --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' 2>/dev/null || true)
-  if [[ -n $dir && -f $dir/.env ]]; then printf '%s' "$dir"
-  elif [[ -f compose.yaml && -f .env ]]; then printf '%s' "$PWD"
-  else printf '%s' "$HOME/aide_stack"; fi
+  if [[ -n $dir && -f $dir/.env ]]; then printf '%s' "$dir"; return 0; fi
+  if [[ -f compose.yaml && -f .env ]] && grep -q '^PATH_STACK=' .env; then printf '%s' "$PWD"; return 0; fi
+  # An .env that this installer wrote has a PATH_STACK line.
+  while IFS= read -r f; do
+    if grep -q '^PATH_STACK=' "$f" 2>/dev/null; then dirname -- "$f"; return 0; fi
+  done < <(find "$PWD" "$HOME" -maxdepth 3 -name .env -path '*aide*' 2>/dev/null)
+  printf '%s' "$HOME/aide_stack"
 }
 
 # The AIDE home folder on this computer: PATH_HOME, or PATH_STACK/aide.
