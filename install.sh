@@ -67,7 +67,7 @@ load_parts() {
 usage_error() { printf 'install: %s\n' "$*" >&2; usage >&2; exit 2; }
 fetch() {
   if [[ $1 == */* ]]; then run mkdir -p -- "$(dirname -- "$1")"; fi
-  if [[ -n $SOURCE ]]; then run cp -- "$SOURCE/$1" "$1"; else run curl -fsSL -o "$1" "$RAW/$1"; fi
+  if [[ -n $SOURCE ]]; then run cp -- "$SOURCE/$1" "$1"; else run curl -fsSL -o "$1" "$RAW/$1" || die "cannot download $RAW/$1"; fi
 }
 
 # The optional containers: one compose file each, listed under include: in compose.yaml.
