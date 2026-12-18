@@ -100,7 +100,15 @@ valid_answer() {
   return 1
 }
 
-valid_yesno() { [[ $1 == yes || $1 == no ]] || { printf '  must be yes or no\n'; return 1; }; }
+# y, yes, n or no, in any case. Sets ANSWER to yes or no.
+# shellcheck disable=SC2034  # ANSWER is read by the caller (ask_valid)
+valid_yesno() {
+  case ${1,,} in
+    y|yes) ANSWER=yes ;;
+    n|no) ANSWER=no ;;
+    *) printf '  must be yes or no (y or n)\n'; return 1 ;;
+  esac
+}
 valid_folder() { [[ -d $1 ]] || { printf '  not a folder: %s\n' "${1:-(empty)}"; return 1; }; }
 
 # valid_choice LABEL COUNT VALUE: a number from 1 to COUNT.

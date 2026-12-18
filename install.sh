@@ -202,7 +202,7 @@ step() {
   done < <(steps)
   (( found )) || die "unknown step: $title"
   local hint=' (Enter accepts the [default])'
-  if [[ $title == Containers ]]; then hint=' (Enter accepts the [default], none=do not install)'; fi
+  if [[ $title == Containers ]]; then hint=' (Enter accepts the [default])'; fi
   # The last step asks nothing.
   if (( n == total )); then hint=''; fi
   # The overview uses the short title; the header says what the step does.
@@ -222,11 +222,14 @@ STAFF_REPO|https://github.com/Uuugh/AIDE-Staff|agents/skills repo
 STAFF_VERS|latest|agents/skills version
 FLUTTER_REPO|https://github.com/flutter/flutter.git|Flutter repo
 FLUTTER_VERS|stable|Flutter version
+?WATCHTOWER_VERS|Watchtower
 WATCHTOWER_REPO|ghcr.io/nicholas-fedor/watchtower|Watchtower repo
 WATCHTOWER_VERS|latest|Watchtower version
+?WHISPER_VERS|Whisper
 WHISPER_REPO|ghcr.io/ggml-org/whisper.cpp|Whisper repo
-WHISPER_VERS|none|Whisper version
+WHISPER_VERS|latest|Whisper version
 WHISPER_PORT|8081|Whisper port
+?LLAMA_VERS|Llama.cpp
 LLAMA_REPO|ghcr.io/ggml-org/llama.cpp|Llama.cpp repo
 LLAMA_VERS|server-vulkan|Llama.cpp version
 LLAMA_PORT|9931|Llama.cpp port
@@ -288,9 +291,9 @@ lookup() {
 # A question that is left out: the part it belongs to is not installed.
 row_skipped() {
   case $1 in
-    WATCHTOWER_SCHEDULE) ! wanted WATCHTOWER_VERS ;;
-    LLAMA_PORT) ! wanted LLAMA_VERS ;;
-    WHISPER_PORT) ! wanted WHISPER_VERS ;;
+    WATCHTOWER_REPO|WATCHTOWER_VERS|WATCHTOWER_SCHEDULE) ! wanted WATCHTOWER_VERS ;;
+    LLAMA_REPO|LLAMA_VERS|LLAMA_PORT) ! wanted LLAMA_VERS ;;
+    WHISPER_REPO|WHISPER_VERS|WHISPER_PORT) ! wanted WHISPER_VERS ;;
     *) return 1 ;;
   esac
 }
@@ -326,6 +329,20 @@ EOF
   esac
 }
 
+# ask_install ?KEY|Name: ask whether an optional container is installed. No saves "none" as its version.
+ask_install() {
+  local key name
+  IFS='|' read -r key name <<<"${1#\?}"
+  local now=no
+  if wanted "$key"; then now=yes; fi
+  ask_valid "  Would you like $name installed? [$now]: " "$now" valid_yesno
+  if [[ $ANSWER == yes ]]; then
+    wanted "$key" || env_set "$key" latest
+  else
+    env_set "$key" none
+  fi
+}
+
 # Ask for one variable and save it. Enter keeps the value in [ ].
 # col is set by ask_group: the width of "(NAME) [default]:", so that every ":" lines up.
 ask_one() {
@@ -358,8 +375,7 @@ group_col() {
   local row key def help current shown need col=${MINCOL:-0}
   for row in "$@"; do
     IFS='|' read -r key def help <<<"$row"
-    [[ $key == =* ]] && continue
-    row_skipped "$key" && continue
+    [[ $key == =* || $key == \?* ]] && continue
     lookup "$key" "$def"
     need=$(( ${#key} + 2 + 1 + ${#shown} + 3 ))
     (( need > col )) && col=$need
@@ -377,7 +393,9 @@ ask_group() {
   local i j k
   for i in "${!rows[@]}"; do
     row=${rows[i]}
-    if [[ $row == =* ]]; then
+    if [[ $row == \?* ]]; then
+      ask_install "$row"
+    elif [[ $row == =* ]]; then
       # A heading is shown only when at least one question under it is asked.
       for (( j = i + 1; j < ${#rows[@]}; j++ )); do
         [[ ${rows[j]} == =* ]] && break
