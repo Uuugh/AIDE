@@ -49,9 +49,9 @@ load_parts() {
   if [[ -n $SOURCE ]]; then
     dir=$SOURCE/scripts
   else
-    PARTS=$(mktemp -d)
-    trap 'rm -rf -- "$PARTS"' EXIT
-    dir=$PARTS
+    SCRIPTS_TMP=$(mktemp -d)
+    trap 'rm -rf -- "$SCRIPTS_TMP"' EXIT
+    dir=$SCRIPTS_TMP
     for name in common validate prompt; do
       curl -fsSL -o "$dir/$name.sh" "$RAW/scripts/$name.sh" || die "cannot download scripts/$name.sh"
     done
@@ -333,9 +333,12 @@ EOF
 ask_install() {
   local key name
   IFS='|' read -r key name <<<"${1#\?}"
-  local now=no
+  local now=no text right prompt
   if wanted "$key"; then now=yes; fi
-  ask_valid "  Would you like $name installed? [$now]: " "$now" valid_yesno
+  # The ":" ends in the same column as the other questions of this group.
+  text="Would you like $name installed?" right="[$now]:"
+  printf -v prompt '%s%s%*s%s ' "$indent" "$text" "$(( width + 1 + ${col:-0} - ${#text} - ${#right} ))" '' "$right"
+  ask_valid "$prompt" "$now" valid_yesno
   if [[ $ANSWER == yes ]]; then
     wanted "$key" || env_set "$key" latest
   else
@@ -914,7 +917,7 @@ main() {
   STACK=${STACK/#\~/$HOME}
   [[ $STACK == /* ]] || STACK=$PWD/${STACK#./}
   TMP1=$(mktemp -d)
-  trap 'rm -rf -- "${PARTS:-}" "$TMP1"' EXIT
+  trap 'rm -rf -- "${SCRIPTS_TMP:-}" "$TMP1"' EXIT
   if [[ -f $STACK/.env ]]; then
     echo "Found an install in $STACK: your values are the defaults."
     cp -- "$STACK/.env" "$TMP1/.env"
