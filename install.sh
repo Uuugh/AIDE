@@ -65,9 +65,30 @@ load_parts() {
 }
 
 usage_error() { printf 'install: %s\n' "$*" >&2; usage >&2; exit 2; }
+# fetch NAME [TO]: get NAME from the repository (or --source) into TO, which is NAME by default.
 fetch() {
-  if [[ $1 == */* ]]; then run mkdir -p -- "$(dirname -- "$1")"; fi
-  if [[ -n $SOURCE ]]; then run cp -- "$SOURCE/$1" "$1"; else run curl -fsSL -o "$1" "$RAW/$1" || die "cannot download $RAW/$1"; fi
+  local to=${2:-$1}
+  if [[ $to == */* ]]; then run mkdir -p -- "$(dirname -- "$to")"; fi
+  if [[ -n $SOURCE ]]; then run cp -- "$SOURCE/$1" "$to"; else run curl -fsSL -o "$to" "$RAW/$1" || die "cannot download $RAW/$1"; fi
+}
+
+# The .env of this folder gets the comments of this version, and keeps every value that is set.
+# The old file is kept as .env.bak when anything changed.
+refresh_env() {
+  [[ -f .env ]] || return 0
+  if (( DRY_RUN )); then printf '[dry-run] refresh the comments of .env\n'; return 0; fi
+  local keep=$CHANGED key value
+  cp -- .env .env.old
+  fetch .env .env.new
+  mv -f -- .env.new .env
+  while IFS= read -r key; do
+    value=$(sed -n "s/^$key=//p" .env.old | tail -n 1 | sed 's/[[:space:]]*#.*$//; s/^"\(.*\)"$/\1/')
+    case $value in *[\"\$\`\\]*) continue ;; esac
+    env_set "$key" "$value"
+  done < <(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' .env.old | awk '!seen[$0]++')
+  CHANGED=$keep
+  if cmp -s .env .env.old; then rm -f -- .env.old
+  else mv -f -- .env.old .env.bak; echo "Updated the comments of .env; your values are kept. The old file is .env.bak"; fi
 }
 
 # The optional containers: one compose file each, listed under include: in compose.yaml.
@@ -125,6 +146,8 @@ github_key() {
     printf '%s\n' 'Host github.com' '  IdentityFile ~/.ssh/id_ed25519' '  IdentitiesOnly yes' \
       '  StrictHostKeyChecking yes' | $x tee "$dir/config" >/dev/null
   fi
+  # ssh refuses a config that the group can write to, so a run also repairs an older file.
+  $x chmod 600 "$dir/config"
   PUBKEY=$($x cat "$dir/id_ed25519.pub")
   local file
   if [[ $x == as_root ]]; then
@@ -424,7 +447,7 @@ use_stack() {
   cd -- "$dir"
   STACK=$PWD
   rename_old_names
-  [[ -f .env ]] || fetch .env
+  if [[ -f .env ]]; then refresh_env; else fetch .env; fi
   refresh_compose
   local i
   for i in "${!keys[@]}"; do env_set "${keys[i]}" "${values[i]}"; done
