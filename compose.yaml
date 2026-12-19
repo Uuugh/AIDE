@@ -5,6 +5,7 @@ include:
   - { path: ./llama.cpp/compose.yaml, project_directory: ., env_file: ./.env }
   - { path: ./whisper/compose.yaml, project_directory: ., env_file: ./.env }
   - { path: ./watchtower/compose.yaml, project_directory: ., env_file: ./.env }
+  - { path: ./sandbox-runner/compose.yaml, project_directory: ., env_file: ./.env }
 
 services:
   aide:

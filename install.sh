@@ -94,7 +94,7 @@ refresh_env() {
 }
 
 # The optional containers: one compose file each, listed under include: in compose.yaml.
-PARTS=(llama.cpp:LLAMA_VERS whisper:WHISPER_VERS watchtower:WATCHTOWER_VERS)
+PARTS=(llama.cpp:LLAMA_VERS whisper:WHISPER_VERS watchtower:WATCHTOWER_VERS sandbox-runner:SANDBOX_RUNNER_VERS)
 
 # Put a # in front of the include line of every part that is not installed, and remove it from the others.
 # With no part left, include: itself is commented out, as an empty list is not valid.
@@ -248,6 +248,7 @@ STAFF_VERS|latest|agents/skills version
 ?FLUTTER_VERS|Flutter
 FLUTTER_REPO|https://github.com/flutter/flutter.git|Flutter repo
 FLUTTER_VERS|stable|Flutter version
+?SANDBOX_RUNNER_VERS|Sandbox runner
 ?WATCHTOWER_VERS|Watchtower
 WATCHTOWER_REPO|ghcr.io/nicholas-fedor/watchtower|Watchtower repo
 WATCHTOWER_VERS|latest|Watchtower version
@@ -372,6 +373,9 @@ ask_install() {
   IFS='|' read -r key name <<<"${1#\?}"
   local now=no text right prompt
   if wanted "$key"; then now=yes; fi
+  case $key in
+    SANDBOX_RUNNER_VERS) printf '%s%s\n' "$indent" "Starts the sandbox for the staff. It holds the docker socket (host access)." ;;
+  esac
   # The ":" ends in the same column as the other questions of this group.
   text="Would you like $name installed?" right="[$now]:"
   printf -v prompt '%s%s%*s%s ' "$indent" "$text" "$(( width + 1 + ${col:-0} - ${#text} - ${#right} ))" '' "$right"
@@ -614,6 +618,7 @@ check_system() {
   if wanted LLAMA_VERS; then names+=(llama_cpp); fi
   if wanted WHISPER_VERS; then names+=(whisper); fi
   if wanted WATCHTOWER_VERS; then names+=(watchtower); fi
+  if wanted SANDBOX_RUNNER_VERS; then names+=(aide_sandbox_runner); fi
   for name in "${names[@]}"; do
     state=$(docker ps -a --filter "name=^${name}\$" --format '{{.Status}}' 2>/dev/null | head -n 1 || true)
     [[ -n $state ]] || continue
@@ -1128,6 +1133,7 @@ EOF
     wanted LLAMA_VERS || drop_container llama_cpp
     wanted WHISPER_VERS || drop_container whisper
     wanted WATCHTOWER_VERS || drop_container watchtower
+    wanted SANDBOX_RUNNER_VERS || drop_container aide_sandbox_runner
     act running "docker compose pull"
     run docker compose pull
     # A changed password or value needs new containers. This ends running sessions.

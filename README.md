@@ -46,12 +46,15 @@ aide_stack/                       PATH_STACK            --
 Containers
 ├── aide                          always                port 4096
 ├── llama_cpp                     optional, on          port 8080   (LLAMA_VERS, none = off)
+├── sandbox_runner                optional, off                     (SANDBOX_RUNNER_VERS, starts the sandbox)
 ├── watchtower                    optional, on                      (WATCHTOWER_VERS, updates aide)
 ├── whisper                       optional, off         port 8081   (WHISPER_VERS, this server only)
 └── sandbox                       on demand                         (aide-sandbox)
 </pre>
 
 > **Container Access:** `rw` = read-write · `r` = read-only · `--` = not mounted
+
+**The sandbox runner holds the docker socket.** `sandbox_runner` (optional, off by default) is the only container with `/var/run/docker.sock`, which means host-level access. It runs one fixed command, `docker compose run --rm sandbox`, when the file `sandbox/run` appears, and runs nothing from the job. The `aide` container has no docker access. Install it only if you want the staff to start the sandbox. To add it to an existing stack, see `sandbox-runner/compose.yaml`.
 
 **Your keys stay on your server.** Your SSH key is made there, in `~/aide_stack/aide-office/.ssh`, and nothing sends it to the AIDE-Office repo. Inside AIDE, `~/.ssh` and `~/models` are read-only. The image holds GitHub's public keys, which GitHub publishes, so AIDE can confirm it is really talking to GitHub. For another SSH host, add its key to `.ssh/known_hosts` on the server.
 

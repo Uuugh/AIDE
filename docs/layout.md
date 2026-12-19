@@ -36,3 +36,7 @@ chmod 700 ~/aide-office/.ssh
 | | | `/etc/opencode` | system-wide managed config: `opencode.json`, `agents/`, `commands/`, `skills/`, `plugins/`; highest precedence |
 
 Compose sets `HOME` and the four `XDG_*` variables from `AIDE_HOME`, so OpenCode finds these paths with no links.
+
+## Optional parts
+- Each optional container has its own folder with a `compose.yaml`, listed under `include:` in the top-level `compose.yaml`: `llama.cpp/`, `whisper/`, `watchtower/`, `sandbox-runner/`.
+- `sandbox_runner` is the only container with the docker socket. It mounts the stack folder read-only at the same path as on the host and the sandbox folder, and runs one fixed command when `sandbox/run` appears. The log is `sandbox/out-runner.log`. `aide` has no docker access.

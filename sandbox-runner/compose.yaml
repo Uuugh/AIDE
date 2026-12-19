@@ -1,0 +1,31 @@
+services:
+# SECURITY: this container holds the docker socket = root-level access to the host. It runs ONE fixed command
+# (docker compose run --rm sandbox) when the file sandbox/run appears. The aide container has NO docker access.
+# The stack folder is mounted read-only at the same path as on the host, because compose sends host paths to the daemon.
+# The sandbox folder is the same host folder as the sandbox service; it is seen at /home/aide/sandbox.
+# Included from compose.yaml; off when SANDBOX_RUNNER_VERS is none.
+  sandbox_runner:
+    container_name: aide_sandbox_runner
+    image: ${AIDE_REPO:-ghcr.io/uuugh/aide-office}:${AIDE_VERS:-latest}
+    user: "0:0"
+    entrypoint: ["/usr/local/bin/aide-sandbox-runner"]
+    environment:
+      TZ: ${TZ:-UTC}
+      HOME: /tmp
+      DOCKER_CONFIG: /tmp/.docker
+      PATH_STACK: ${PATH_STACK:?PATH_STACK must be the absolute path of this folder}
+      RUNNER_TIMEOUT: ${SANDBOX_RUNNER_TIMEOUT:-1800}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${PATH_STACK}:${PATH_STACK}:ro
+      - ${PATH_SANDBOX:-${PATH_HOME:-${PATH_STACK}/aide-office}/sandbox}:/home/aide/sandbox
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Root without capabilities cannot read or write folders of other users; only that one is given back.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    restart: ${RESTART:-unless-stopped}
