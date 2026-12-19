@@ -17,6 +17,7 @@ services:
       --models-dir /models --models-max 1 --models-preset /models/models.ini
       --host 0.0.0.0 --port ${LLAMA_PORT:-9931} --api-key-file /run/secrets/llama_api_key
       --n-gpu-layers 999 --flash-attn on --ctx-size 8192 --jinja
+      --ui-mcp-proxy
     healthcheck:
       test:
         - CMD-SHELL
@@ -33,6 +34,8 @@ services:
       - GIDLIST=${LLAMA_GIDLIST:-}
       - TZ=${TZ:-UTC}
       - HF_HUB_CACHE=/models
+      # Default UI settings: MCP servers Exa and Context7. Read as env, so no shell quoting applies.
+      - 'LLAMA_ARG_UI_CONFIG={"enableMcp":true,"mcpServers":"[{\"id\":\"exa\",\"enabled\":true,\"url\":\"https://mcp.exa.ai/mcp\",\"useProxy\":true},{\"id\":\"context7\",\"enabled\":true,\"url\":\"https://mcp.context7.com/mcp\",\"useProxy\":true}]"}'
     volumes:
       - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
 
