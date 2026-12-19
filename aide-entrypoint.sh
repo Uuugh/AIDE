@@ -86,4 +86,10 @@ flutter_sync() {
 }
 flutter_sync || log "WARN: Flutter setup failed"
 
+# The key of the local llama.cpp server is a file that compose.yaml mounts; agents read LLAMA_API_KEY.
+if [ -f /run/secrets/llama_api_key ]; then
+  LLAMA_API_KEY=$(cat /run/secrets/llama_api_key)
+  export LLAMA_API_KEY
+fi
+
 exec gosu aide "$@"

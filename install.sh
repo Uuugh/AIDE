@@ -833,6 +833,8 @@ finish_menu() {
   local self=${1:-} tmp
   printf '\nA new installer may always be downloaded with:\ncurl -fsSLO %s/install.sh && bash install.sh\n' "$RAW"
   [[ -f $self && ( -t 0 || -n ${AIDE_MENU:-} ) ]] || return 0
+  # Inside a git checkout, this file is the repository's own: never delete or replace it.
+  if git -C "$(dirname -- "$self")" ls-files --error-unmatch -- "$(basename -- "$self")" >/dev/null 2>&1; then return 0; fi
   cat <<'MENU'
 
 Would you like to

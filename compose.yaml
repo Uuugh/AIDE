@@ -27,6 +27,7 @@ services:
       STAFF_VERS: ${STAFF_VERS:-latest}
       FLUTTER_REPO: ${FLUTTER_REPO:-}
       FLUTTER_VERS: ${FLUTTER_VERS:-}
+      LLAMA_PORT: ${LLAMA_PORT:-9931}
     secrets:
       - opencode_password
     ports:
@@ -42,6 +43,8 @@ services:
       - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh:ro
       # Models are written by llama.cpp and whisper, not by the agents.
       - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:${AIDE_HOME:-/home/aide}/models:ro
+      # The key of the local llama.cpp server: the entrypoint sets LLAMA_API_KEY from this file.
+      - ${PATH_SECRETS:-./.secrets}/llama_api_key:/run/secrets/llama_api_key:ro
     labels:
       - com.centurylinklabs.watchtower.enable=true
     restart: ${RESTART:-unless-stopped}
