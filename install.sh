@@ -243,6 +243,7 @@ AIDE_VERS|latest|AIDE-Office version
 OPENCODE_PORT|4096|OpenCode port
 STAFF_REPO|https://github.com/Uuugh/AIDE-Staff|agents/skills repo
 STAFF_VERS|latest|agents/skills version
+?FLUTTER_VERS|Flutter
 FLUTTER_REPO|https://github.com/flutter/flutter.git|Flutter repo
 FLUTTER_VERS|stable|Flutter version
 ?WATCHTOWER_VERS|Watchtower
@@ -314,6 +315,7 @@ lookup() {
 # A question that is left out: the part it belongs to is not installed.
 row_skipped() {
   case $1 in
+    FLUTTER_REPO|FLUTTER_VERS) ! wanted FLUTTER_VERS ;;
     WATCHTOWER_REPO|WATCHTOWER_VERS|WATCHTOWER_SCHEDULE) ! wanted WATCHTOWER_VERS ;;
     LLAMA_REPO|LLAMA_VERS|LLAMA_PORT) ! wanted LLAMA_VERS ;;
     WHISPER_REPO|WHISPER_VERS|WHISPER_PORT) ! wanted WHISPER_VERS ;;
@@ -1041,7 +1043,7 @@ main() {
   if (( ${AIDE_AS_USER:-$EUID} != 0 )); then
     box '' <<'EOF'
 The remaining items need root (sudo) to create:
-  - the office folder (root-owned, so agents cannot change their own rules)
+  - the office folder (root-owned, so agents cannot edit their rules)
   - models.ini
   - the owner of the folders, if you are not user 1000
 EOF
