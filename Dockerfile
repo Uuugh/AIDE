@@ -59,7 +59,7 @@ RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" "@playwright/mcp@${PLAYWRI
 # User aide: uid 1000, gid 100 (group "users" exists in Debian).
 # The image starts as root; the entrypoint drops to aide with gosu.
 RUN useradd -m -u 1000 -g 100 -s /bin/bash aide \
- && mkdir -p /home/aide/office /home/aide/sdks /home/aide/projects \
+ && mkdir -p /home/aide/staff /home/aide/sdks /home/aide/projects \
  && chown aide:users /home/aide/sdks /home/aide/projects
 # The entrypoint sets FLUTTER_HOME and PATH from AIDE_HOME.
 RUN git config --system --add safe.directory '*'
@@ -67,14 +67,17 @@ RUN git config --system --add safe.directory '*'
 ENV PATH="/home/aide/sdks/flutter/bin:/home/aide/sdks/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
 COPY aide-entrypoint.sh /usr/local/bin/aide-entrypoint.sh
-COPY aide-office-update.sh /usr/local/bin/aide-office-update
+COPY aide-staff-update.sh /usr/local/bin/aide-staff-update
 COPY aide-sandbox-run.sh /usr/local/bin/aide-sandbox-run
+COPY scripts/db-paths.py /usr/local/bin/aide-db-paths
 # The environment file for the agents, and the OpenCode system config that loads it.
 COPY etc/ /etc/
-RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-office-update /usr/local/bin/aide-sandbox-run \
+# Old alias name: installs made before the rename still call aide-office-update.
+RUN ln -s aide-staff-update /usr/local/bin/aide-office-update
+RUN chmod 755 /usr/local/bin/aide-entrypoint.sh /usr/local/bin/aide-staff-update /usr/local/bin/aide-sandbox-run /usr/local/bin/aide-db-paths \
  && chmod -R a+rX /etc/aide /etc/opencode
 
-WORKDIR /home/aide/office
+WORKDIR /home/aide/staff
 EXPOSE 4096
 ENTRYPOINT ["/usr/local/bin/aide-entrypoint.sh"]
 CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]

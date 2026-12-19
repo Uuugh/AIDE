@@ -6,7 +6,8 @@ renovate.json
 *.md
 LICENSE
 .env
-scripts
+scripts/*
+!scripts/db-paths.py
 .secrets
 install.sh
 llama.cpp

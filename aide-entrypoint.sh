@@ -1,6 +1,6 @@
 #!/bin/sh
 # shellcheck disable=SC2015
-# AIDE entrypoint. Starts as root, prepares the mounts, pulls Office, then runs the command as aide.
+# AIDE entrypoint. Starts as root, prepares the mounts, pulls the staff, then runs the command as aide.
 # Layout: docs/layout.md.
 set -eu
 
@@ -24,7 +24,7 @@ fi
 export OPENCODE_PASSWORD
 
 # Mount points that Docker created as root: give the top folders to aide.
-# Office is NOT in this list: root keeps it.
+# The staff folder is NOT in this list: root keeps it.
 for d in "$AIDE_HOME" "$AIDE_HOME/.config" "$AIDE_HOME/.local" "$AIDE_HOME/.cache" \
          "$AIDE_HOME/sdks" "$AIDE_HOME/projects"; do
   [ -d "$d" ] && chown aide:users "$d" 2>/dev/null || true
@@ -45,10 +45,46 @@ if [ -f "$AIDE_HOME/.ssh/id_ed25519" ]; then
   git_identity url.git@github.com:.pushInsteadOf https://github.com/
 fi
 
-# Office (AIDE-Staff): root owns it, mode 755, so aide reads it and cannot edit it.
+# Staff (AIDE-Staff, /home/aide/staff; an old /home/aide/office mount is used if that is all there is): root owns it, mode 755, so aide reads it and cannot edit it.
 # STAFF_REPO and STAFF_VERS choose the staff. A failure never stops the container:
 # it starts with the existing copy.
-aide-office-update || log "WARN: could not update Office; using the existing copy"
+aide-staff-update || log "WARN: could not update the staff; using the existing copy"
+
+# OpenCode database: after the folder rename office -> staff its rows still say /home/aide/office.
+# Once per start, before opencode runs: back up, verify the backup, rewrite in one transaction.
+# No opencode process can hold the database yet: this script is the first process of the container
+# and starts opencode last. db_open checks anyway, by looking for open files in /proc.
+db_open() {
+  for fd in /proc/[0-9]*/fd/*; do
+    case $(readlink "$fd" 2>/dev/null) in "$1"*) return 0 ;; esac
+  done
+  return 1
+}
+db_paths() {
+  db=$AIDE_HOME/.local/share/opencode/opencode.db
+  old=$AIDE_HOME/office new=$AIDE_HOME/staff tool=/usr/local/bin/aide-db-paths
+  [ -f "$db" ] && [ -d "$new" ] && [ -x "$tool" ] || return 0
+  n=$(python3 -I "$tool" count "$db" "$old" 2>/dev/null) || return 0
+  [ "${n:-0}" -gt 0 ] || return 0
+  if db_open "$db"; then log "WARN: opencode.db is open; the folder paths are not rewritten"; return 0; fi
+  bak=$db.bak-$(date +%Y%m%d-%H%M%S)
+  ok=1
+  for ext in "" -wal -shm; do
+    if [ -f "$db$ext" ]; then cp -p -- "$db$ext" "$bak$ext" || ok=0; fi
+  done
+  if [ "$ok" = 1 ] && python3 -I "$tool" check "$bak"; then :; else
+    rm -f -- "$bak" "$bak-wal" "$bak-shm"
+    log "WARN: database backup failed; $old paths in the database left unchanged"; return 0
+  fi
+  owner=$(stat -c %u:%g "$db")
+  if done_n=$(python3 -I "$tool" rewrite "$db" "$old" "$new" 2>/dev/null); then
+    for ext in "" -wal -shm; do [ -e "$db$ext" ] && chown "$owner" "$db$ext"; done
+    log "opencode.db: $done_n folder paths changed from $old to $new (backup: $bak)"
+  else
+    log "WARN: rewrite of the database paths failed; nothing changed (backup: $bak)"
+  fi
+}
+db_paths || log "WARN: database path rewrite failed"
 
 # Flutter SDK in the sdks mount, driven by FLUTTER_VERS:
 #   empty = the stable branch (flutter upgrade works); a tag such as 3.50.2 = pinned (upgrade does not).

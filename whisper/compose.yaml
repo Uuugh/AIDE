@@ -16,4 +16,4 @@ services:
     environment:
       - TZ=${TZ:-UTC}
     volumes:
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/models}:/models

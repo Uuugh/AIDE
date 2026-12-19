@@ -9,9 +9,11 @@ services:
     devices:
       - ${LLAMA_DEVICE:-/dev/dri}:${LLAMA_DEVICE:-/dev/dri}
     # The groups that own the GPU nodes (card and renderD): install.sh reads them from this computer.
+    # Compose rejects two equal items, so the second is the render group only when it differs;
+    # otherwise it is 65534 (nobody), which grants nothing.
     group_add:
       - "${LLAMA_GID_VIDEO:-44}"
-      - "${LLAMA_GID_RENDER:-44}"
+      - "${LLAMA_GID_EXTRA:-65534}"
     ipc: host
     command: >
       --models-dir /models --models-max 1 --models-preset /models/models.ini
@@ -37,7 +39,7 @@ services:
       # Default UI settings: MCP servers Exa and Context7. Read as env, so no shell quoting applies.
       - 'LLAMA_ARG_UI_CONFIG={"enableMcp":true,"mcpServers":"[{\"id\":\"exa\",\"enabled\":true,\"url\":\"https://mcp.exa.ai/mcp\",\"useProxy\":true},{\"id\":\"context7\",\"enabled\":true,\"url\":\"https://mcp.context7.com/mcp\",\"useProxy\":true}]"}'
     volumes:
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:/models
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/models}:/models
 
 secrets:
   llama_api_key:

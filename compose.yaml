@@ -1,5 +1,5 @@
 # AIDE server stack. CI builds the image; compose only pulls it. Layout: docs/layout.md.
-# PATH_STACK [.] is this folder; PATH_HOME [PATH_STACK/aide] holds the data. See .env (PATH_*).
+# PATH_STACK [.] is this folder; PATH_HOME [PATH_STACK/aide-office] holds the data. See .env (PATH_*).
 # Optional containers, one folder each. install.sh puts a # in front of the line of a part you do not install.
 include:
   - { path: ./llama.cpp/compose.yaml, project_directory: ., env_file: ./.env }
@@ -12,7 +12,7 @@ services:
     image: ${AIDE_REPO:-ghcr.io/uuugh/aide-office}:${AIDE_VERS:-latest}
     stdin_open: true
     tty: true
-    working_dir: ${AIDE_HOME:-/home/aide}/office
+    working_dir: ${AIDE_HOME:-/home/aide}/staff
     environment:
       TZ: ${TZ:-UTC}
       HOME: ${AIDE_HOME:-/home/aide}
@@ -35,16 +35,16 @@ services:
       # Phone pairing (opencode pair). Password protected. The host side is on all host addresses, like port 4096.
       - ${OPENCODE_PAIR_BIND:-0.0.0.0}:${OPENCODE_PAIR_PORT:-49374}:49374
     volumes:
-      - ${PATH_HOME:-${PATH_STACK:-.}/aide}:${AIDE_HOME:-/home/aide}
-      - ${PATH_CONFIG:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.config}:${AIDE_HOME:-/home/aide}/.config
-      - ${PATH_LOCAL:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.local}:${AIDE_HOME:-/home/aide}/.local
-      - ${PATH_CACHE:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.cache}:${AIDE_HOME:-/home/aide}/.cache
-      - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-.}/aide}/office}:${AIDE_HOME:-/home/aide}/office
-      - ${PATH_PROJECTS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/projects}:${AIDE_HOME:-/home/aide}/projects
-      - ${PATH_SDKS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/sdks}:${AIDE_HOME:-/home/aide}/sdks
-      - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh:ro
+      - ${PATH_HOME:-${PATH_STACK:-.}/aide-office}:${AIDE_HOME:-/home/aide}
+      - ${PATH_CONFIG:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/.config}:${AIDE_HOME:-/home/aide}/.config
+      - ${PATH_LOCAL:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/.local}:${AIDE_HOME:-/home/aide}/.local
+      - ${PATH_CACHE:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/.cache}:${AIDE_HOME:-/home/aide}/.cache
+      - ${PATH_STAFF:-${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/staff}}:${AIDE_HOME:-/home/aide}/staff
+      - ${PATH_PROJECTS:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/projects}:${AIDE_HOME:-/home/aide}/projects
+      - ${PATH_SDKS:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/sdks}:${AIDE_HOME:-/home/aide}/sdks
+      - ${PATH_SSH:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/.ssh}:${AIDE_HOME:-/home/aide}/.ssh:ro
       # Models are written by llama.cpp and whisper, not by the agents.
-      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide}/models}:${AIDE_HOME:-/home/aide}/models:ro
+      - ${PATH_MODELS:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/models}:${AIDE_HOME:-/home/aide}/models:ro
       # The key of the local llama.cpp server: the entrypoint sets LLAMA_API_KEY from this file.
       - ${PATH_SECRETS:-./.secrets}/llama_api_key:/run/secrets/llama_api_key:ro
     labels:
@@ -68,8 +68,8 @@ services:
     secrets:
       - sandbox_api_key
     volumes:
-      - ${PATH_SANDBOX:-${PATH_HOME:-${PATH_STACK:-.}/aide}/sandbox}:/home/aide/sandbox
-      - ${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-.}/aide}/office}:/home/aide/office:ro
+      - ${PATH_SANDBOX:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/sandbox}:/home/aide/sandbox
+      - ${PATH_STAFF:-${PATH_OFFICE:-${PATH_HOME:-${PATH_STACK:-.}/aide-office}/staff}}:/home/aide/staff:ro
       - ${PATH_SECRETS:-./.secrets}/sandbox_auth:/home/aide/.sandbox-auth
     networks:
       - sandbox
@@ -79,7 +79,7 @@ services:
     cpus: ${SANDBOX_CPUS:-2}
     pids_limit: 512
 
-# Secret files, never committed and never mounted into ~/aide.
+# Secret files, never committed and never mounted into ~/aide-office.
 secrets:
   opencode_password:
     file: ${PATH_SECRETS:-./.secrets}/opencode_password

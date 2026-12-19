@@ -55,7 +55,9 @@ load_parts() {
     for name in common validate prompt; do
       curl -fsSL -o "$dir/$name.sh" "$RAW/scripts/$name.sh" || die "cannot download scripts/$name.sh"
     done
+    curl -fsSL -o "$dir/db-paths.py" "$RAW/scripts/db-paths.py" || die "cannot download scripts/db-paths.py"
   fi
+  DB_PATHS=$dir/db-paths.py
   # shellcheck source=scripts/common.sh
   source "$dir/common.sh"
   # shellcheck source=scripts/validate.sh
@@ -489,7 +491,7 @@ BIND_ROWS=()
 make_bind_rows() {
   BIND_ROWS=('PATH_CONFIG|$PATH_HOME/.config|settings' 'PATH_LOCAL|$PATH_HOME/.local|sessions and logs'
     'PATH_CACHE|$PATH_HOME/.cache|cache' 'PATH_SECRETS|./.secrets|password files' 'PATH_SSH|$PATH_HOME/.ssh|SSH key'
-    'PATH_OFFICE|$PATH_HOME/office|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code'
+    'PATH_STAFF|$PATH_HOME/staff|agents and skills' 'PATH_PROJECTS|$PATH_HOME/projects|your code'
     'PATH_SANDBOX|$PATH_HOME/sandbox|sandbox jobs' 'PATH_SDKS|$PATH_HOME/sdks|SDKs')
   if [[ ${1:-} == all ]] || wanted LLAMA_VERS || wanted WHISPER_VERS; then BIND_ROWS+=('PATH_MODELS|$PATH_HOME/models|local models'); fi
 }
@@ -497,7 +499,7 @@ make_bind_rows() {
 # Steps 1 and 2 share one colon column: the one of the longest question in either.
 BIGCOL=0
 big_column() {
-  local data=$STACK/aide
+  local data=$STACK/aide-office
   make_bind_rows all
   BIGCOL=$(group_col "${BIND_ROWS[@]}")
 }
@@ -505,7 +507,7 @@ big_column() {
 # The $AIDE_HOME in the rows is shown as text.
 # shellcheck disable=SC2016
 folders_step() {
-  local dir col data=$STACK/aide
+  local dir col data=$STACK/aide-office
   make_bind_rows
   # The PATH_STACK line uses the colon column of the bind mounts below it.
   col=$(MINCOL=$BIGCOL group_col "${BIND_ROWS[@]}")
@@ -514,6 +516,21 @@ folders_step() {
   dir=${ANSWER%/}
   use_stack "$dir"
   data=$(home_folder)
+  # An older install keeps its folder: write it down, so compose.yaml uses it too.
+  if [[ -z $(env_get PATH_HOME) && $data == "$STACK/aide" ]]; then
+    printf '  Using your existing AIDE folder %s (PATH_HOME).\n' "$data"
+    env_set PATH_HOME "$data"
+  fi
+  # An older install has an office folder (or PATH_OFFICE) and no staff folder: it stays in use.
+  if [[ -z $(env_get PATH_STAFF) ]]; then
+    local old
+    old=$(env_get PATH_OFFICE)
+    [[ -n $old || ( -d $data/office && ! -e $data/staff ) ]] && {
+      old=${old:-$data/office}
+      printf '  Using your existing staff folder %s (PATH_STAFF). Nothing is moved.\n' "$old"
+      env_set PATH_STAFF "$old"
+    }
+  fi
   SECRETS_BEFORE=${SECRETS_BEFORE:-$(env_get PATH_SECRETS)}
   SECRETS_BEFORE=${SECRETS_BEFORE:-./.secrets}
   KEY_DIR=${KEY_DIR:-$(ssh_folder)}
@@ -622,6 +639,22 @@ web_line() {
   printf '  (user name: opencode)\n'
 }
 
+# Phone pairing help, printed after the web line (8 lines).
+pair_lines() {
+  local port bind
+  port=$(env_get OPENCODE_PAIR_PORT | grep . || echo 49374)
+  bind=$(env_get OPENCODE_PAIR_BIND | grep . || echo 0.0.0.0)
+  [[ -n $port ]] || return 0
+  printf 'Phone pairing listens on %s:%s (OPENCODE_PAIR_BIND, OPENCODE_PAIR_PORT).\n' "$bind" "$port"
+  printf '  Behind a reverse proxy (NPM): add a custom location /pair to HOST:%s with\n' "$port"
+  printf '  websockets on, and in its advanced box this line:\n'
+  # shellcheck disable=SC2016
+  printf '    rewrite ^/pair/?(.*)$ /$1 break;\n'
+  printf '  Make the QR code (run on this server):\n'
+  printf '    docker exec -it -u aide aide opencode pair --url https://YOUR-HOST/pair\n'
+  printf '  A pairing link works once and expires in 5 minutes.\n'
+}
+
 # A migration question: its ":" sits in the column of the other steps (2 + LABEL_W + 1 + COL_W).
 # A longer line just gets one space.
 mig_ask() {
@@ -724,31 +757,14 @@ containers_using() {
 
 # mig_paths DB AIDE_HOME: the sessions remember the old container's folder, /workspace.
 # In the copied database only: /workspace/repo/X becomes AIDE_HOME/projects/X, /workspace/deliverables
-# becomes AIDE_HOME/projects/deliverables, and any other /workspace becomes AIDE_HOME/office. The old database is never touched.
+# becomes AIDE_HOME/projects/deliverables, and any other /workspace becomes AIDE_HOME/staff. The old database is never touched.
 mig_paths() {
   local db=$1 folder=$2
   command -v python3 >/dev/null 2>&1 || { act note "no python3: the sessions still say /workspace"; return 0; }
-  as_root python3 -I -c 'import sqlite3, sys
-db, folder = sys.argv[1], sys.argv[2]
-# Absolute folders, and the relative path of a session (the same folder without the first /).
-places = [("session", "directory"), ("session_v2", "directory"), ("project", "worktree"),
-          ("project_directory", "directory"), ("worktree", "directory"), ("automation", "directory"), ("artifact", "directory")]
-con = sqlite3.connect(db)
-total = 0
-def move(table, column, old, new):
-    if column not in [r[1] for r in con.execute("pragma table_info(" + table + ")")]:
-        return 0
-    return con.execute("update " + table + " set " + column + " = ? || substr(" + column + ", ?) where " + column + " = ? or " + column + " like ?",
-                       (new, len(old) + 1, old, old + "/%")).rowcount
-rules = [("/workspace/repo", folder + "/projects"), ("/workspace/deliverables", folder + "/projects/deliverables"), ("/workspace", folder + "/office")]
-for table, column in places:
-    for old, new in rules:
-        total += move(table, column, old, new)
-for old, new in rules:
-    total += move("session", "path", old.lstrip("/"), new.lstrip("/"))
-con.commit()
-con.close()
-print(total)' "$db" "$folder" | while IFS= read -r n; do act changed "$n entries in the sessions" "/workspace -> $folder/office and projects"; done
+  # The Python is one shared script, scripts/db-paths.py (the container entrypoint uses it too).
+  as_root python3 -I "$DB_PATHS" rewrite "$db" /workspace/repo "$folder/projects" \
+    /workspace/deliverables "$folder/projects/deliverables" /workspace "$folder/staff" 2>/dev/null |
+    while IFS= read -r n; do act changed "$n entries in the sessions" "/workspace -> $folder/staff and projects"; done
 }
 
 # The three files of the OpenCode database; they always go together.
@@ -887,11 +903,13 @@ find_stack() {
   printf '%s' "$HOME/aide_stack"
 }
 
-# The AIDE home folder on this computer: PATH_HOME, or PATH_STACK/aide.
+# The AIDE home folder on this computer: PATH_HOME, or PATH_STACK/aide-office.
+# An older install used PATH_STACK/aide with no PATH_HOME: that folder stays in use.
 home_folder() {
   local dir
   dir=$(env_get PATH_HOME)
-  [[ -n $dir ]] || dir=$STACK/aide
+  [[ -n $dir ]] || { [[ -d $STACK/aide && ! -e $STACK/aide-office ]] && dir=$STACK/aide; }
+  [[ -n $dir ]] || dir=$STACK/aide-office
   printf '%s' "$dir"
 }
 
@@ -1027,6 +1045,10 @@ main() {
       [[ -z $card ]] || env_set LLAMA_GID_VIDEO "$(stat -c %g "$card")"
       [[ -z $render ]] || env_set LLAMA_GID_RENDER "$(stat -c %g "$render")"
       env_set LLAMA_GIDLIST "$(env_get LLAMA_GID_VIDEO),$(env_get LLAMA_GID_RENDER)"
+      # compose rejects equal group_add items: the extra group is the render group only if it differs
+      if [[ $(env_get LLAMA_GID_RENDER) != "$(env_get LLAMA_GID_VIDEO)" ]]; then
+        env_set LLAMA_GID_EXTRA "$(env_get LLAMA_GID_RENDER)"
+      else env_set LLAMA_GID_EXTRA 65534; fi
     fi
     if [[ ! -e $GPU ]]; then env_set LLAMA_DEVICE /dev/null
     elif [[ $(env_get LLAMA_DEVICE) == /dev/null ]]; then env_set LLAMA_DEVICE /dev/dri; fi
@@ -1050,22 +1072,22 @@ main() {
     run mkdir -p -- "$dir"
     if [[ $key == SSH ]]; then run chmod 700 "$dir" 2>/dev/null || as_root chmod 700 "$dir"; fi
   done
-  local office
-  office=$(env_get PATH_OFFICE); office=${office:-$data/office}
+  local staff
+  staff=$(env_get PATH_STAFF); staff=${staff:-$data/staff}
   if (( ${AIDE_AS_USER:-$EUID} != 0 )); then
     box '' <<'EOF'
 The remaining items need root (sudo) to create:
-  - the office folder (root-owned, so agents cannot edit their rules)
+  - the staff folder (root-owned, so agents cannot edit their rules)
   - models.ini
   - the owner of the folders, if you are not user 1000
 EOF
     SUDO_OK=1
     (( DRY_RUN )) || sudo -v
   fi
-  act creating "$office" "root-owned, read-only for agents"
-  as_root mkdir -p -- "$office"
-  as_root chown root:root "$office"
-  act chown "$office" "root:root"
+  act creating "$staff" "root-owned, read-only for agents"
+  as_root mkdir -p -- "$staff"
+  as_root chown root:root "$staff"
+  act chown "$staff" "root:root"
   if (( $(id -u) != 1000 )); then
     for dir in "${dirs[@]}" "$data"; do
       act chown "$dir" "$OWNER"
@@ -1097,7 +1119,7 @@ EOF
     SUDO_WHY=''
   fi
   add_alias aide-cli "docker exec -it -u aide aide opencode"
-  add_alias aide-staff-update "docker exec -u root aide aide-office-update"
+  add_alias aide-staff-update "docker exec -u root aide aide-staff-update"
   add_alias aide-sandbox "docker compose -f $PWD/compose.yaml run --rm sandbox"
 
   if (( START )); then
@@ -1119,6 +1141,7 @@ EOF
   fi
   say "Done"
   web_line "$(env_get OPENCODE_PORT | grep . || echo 4096)"
+  pair_lines
   printf 'To load the bashrc aliases created during installation either open a new shell or run:\n  source %s\n' "$BASHRC"
   cat <<'LIST'
 Aliases:

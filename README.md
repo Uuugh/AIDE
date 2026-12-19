@@ -7,7 +7,7 @@ You need Docker with Compose. Run as your normal user:
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/Uuugh/AIDE-Office/main/install.sh && bash install.sh
 ```
-It asks in six steps, each value with a default: versions, folders, credentials, server and sandbox, then it starts AIDE. The stack goes in `~/aide_stack` and your files in `aide` inside it. **Run it again any time to change a value**; it finds the earlier install and Enter keeps each value.
+It asks in six steps, each value with a default: versions, folders, credentials, server and sandbox, then it starts AIDE. The stack goes in `~/aide_stack` and your files in `aide-office` inside it. **Run it again any time to change a value**; it finds the earlier install and Enter keeps each value.
 Coming from an older OpenCode or AIDE setup? Say yes at "Migrate" (step 6): it copies, never deletes, and you choose each item.
 The first start takes several minutes. Then open `http://HOST:4096` and log in as `opencode` with your password.
 
@@ -29,15 +29,16 @@ aide_stack/                       PATH_STACK            --
 │   ├── sandbox_api_key           empty by default      --
 │   ├── llama_api_key                                   --
 │   └── sandbox_auth/                                   --
-└── aide/                         PATH_HOME             rw
+└── aide-office/                  PATH_HOME             rw
     ├── .config/                  settings              rw
     ├── .local/                   sessions, logs        rw
     │   └── state/aide/           decisions, handoffs   rw
     ├── .cache/                   cache                 rw
     ├── .ssh/                     GitHub key            r
-    ├── office/                   agents and skills     r   (prevents staff from breaking themselves)
+    ├── staff/                    agents and skills     r   (prevents staff from breaking themselves)
     ├── projects/                 deliverables &amp; repos  rw
-    │   └── <a href="https://github.com/Uuugh/AIDE-Staff">AIDE-Staff/</a>           staff repo            rw  (you clone it; the staff updates future staff)
+    │   ├── <a href="https://github.com/Uuugh/AIDE-Staff">AIDE-Staff/</a>           staff repo            rw  (you clone it; the staff updates future staff)
+    │   └── AIDE-Office/          image repo            rw  (you clone it; the image's source)
     ├── sdks/                     Flutter, SDKs         rw
     ├── sandbox/                  sandbox jobs          rw
     └── models/                   models                r   (llama.cpp and whisper)
@@ -52,7 +53,7 @@ Containers
 
 > **Container Access:** `rw` = read-write · `r` = read-only · `--` = not mounted
 
-**Your keys stay on your server.** Your SSH key is made there, in `~/aide_stack/aide/.ssh`, and nothing sends it to the AIDE-Office repo. Inside AIDE, `~/.ssh` and `~/models` are read-only. The image holds GitHub's public keys, which GitHub publishes, so AIDE can confirm it is really talking to GitHub. For another SSH host, add its key to `.ssh/known_hosts` on the server.
+**Your keys stay on your server.** Your SSH key is made there, in `~/aide_stack/aide-office/.ssh`, and nothing sends it to the AIDE-Office repo. Inside AIDE, `~/.ssh` and `~/models` are read-only. The image holds GitHub's public keys, which GitHub publishes, so AIDE can confirm it is really talking to GitHub. For another SSH host, add its key to `.ssh/known_hosts` on the server.
 
 | Command | What it does |
 |---|---|
@@ -63,7 +64,7 @@ Containers
 
 ## Update
 ```sh
-aide-staff-update                                 # Office (alias from the install step)
+aide-staff-update                                 # Staff (alias from the install step; updates staff/)
 docker compose exec -u aide aide flutter upgrade  # Flutter (stable channel only)
 ```
 

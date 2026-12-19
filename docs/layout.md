@@ -9,17 +9,17 @@ The memory file for how aide is laid out. Decided with the user on 2026-12-16.
 | Projects | the code | git |
 
 ## Rules
-- **Office** is the installed AIDE-Staff at `/home/aide/office`. Root owns it, so `aide` can read the rules and cannot edit them. Root updates it when the container starts (`aide-office-update`: `git pull --ff-only` for `latest`, a pinned checkout otherwise). `STAFF_REPO` and `STAFF_VERS` choose the staff.
-- **Entrypoint:** the Debian image starts as root, pulls Office, then drops to `aide` with `gosu`. Every session starts in Office. The same staff serves all projects.
+- **Staff** is the installed AIDE-Staff at `/home/aide/staff` (an older install may still mount it at `/home/aide/office`; the update script then uses that path). Root owns it, so `aide` can read the rules and cannot edit them. Root updates it when the container starts (`aide-staff-update`: `git pull --ff-only` for `latest`, a pinned checkout otherwise). `STAFF_REPO` and `STAFF_VERS` choose the staff.
+- **Entrypoint:** the Debian image starts as root, pulls the staff, then drops to `aide` with `gosu`. Every session starts in `staff`. The same staff serves all projects.
 - **Projects** are at `/home/aide/projects/NAME` and hold code only. No agent files are in them. The agents edit them by path.
-- **Editing the staff:** edit the source clone at `projects/AIDE-Staff`, merge fast-forward only, push. Office picks the change up on its next pull.
-- **Writable state:** decisions and handoffs cannot live in Office (read-only to `aide`). They go in `.local/state/aide`, outside every git repo.
-- **Home:** `AIDE_HOME` is `/home/aide`. `.config`, `.local`, `.cache`, `.ssh`, `office`, `projects` and `sdks` are mounted from `~/aide/...` on the host.
+- **Editing the staff:** edit the source clone at `projects/AIDE-Staff`, merge fast-forward only, push. `staff` picks the change up when the user runs `aide-staff-update`.
+- **Writable state:** decisions and handoffs cannot live in `staff` (read-only to `aide`). They go in `.local/state/aide`, outside every git repo.
+- **Home:** `AIDE_HOME` is `/home/aide`. `.config`, `.local`, `.cache`, `.ssh`, `staff`, `projects` and `sdks` are mounted from `~/aide-office/...` on the host.
 
 ## Host folders (install step)
 ```sh
-mkdir -p ~/aide/{.config,.local,.cache,projects,sdks,.ssh,office}
-chmod 700 ~/aide/.ssh
+mkdir -p ~/aide-office/{.config,.local,.cache,projects,sdks,.ssh,staff}
+chmod 700 ~/aide-office/.ssh
 ```
 
 ## OpenCode layout (observed)
