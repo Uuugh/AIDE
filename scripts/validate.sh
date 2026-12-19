@@ -54,6 +54,13 @@ valid_size() { [[ $1 =~ ^[1-9][0-9]*[bkmgBKMG]?$ ]]; }
 # An email address, or none.
 valid_email() { [[ $1 == none ]] || [[ $1 =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; }
 
+valid_ipv4() {
+  local IFS=. a o
+  read -ra a <<<"$1"
+  [[ ${#a[@]} -eq 4 ]] || return 1
+  for o in "${a[@]}"; do [[ $o =~ ^[0-9]{1,3}$ ]] && ((10#$o<=255)) || return 1; done
+}
+
 valid_port() { [[ $1 =~ ^[0-9]{1,5}$ ]] && ((10#$1>=1 && 10#$1<=65535)); }
 
 # A version: an exact tag, "latest", or "none" for a part that can be left out.
@@ -92,6 +99,7 @@ valid_answer() {
     SANDBOX_CPUS) valid_cpus "$value" || problem="must be a number above 0, such as 2 or 1.5" ;;
     SANDBOX_MEMORY) valid_size "$value" || problem="must be a size such as 4g or 512m" ;;
     GIT_USER_EMAIL) valid_email "$value" || problem="must be an email address, or none" ;;
+    OPENCODE_PAIR_BIND) valid_ipv4 "$value" || problem="must be an IPv4 address such as 127.0.0.1" ;;
     *_PORT) valid_port "$value" || problem="must be a number from 1 to 65535" ;;
     WATCHTOWER_SCHEDULE) valid_schedule "$value" || problem="must be six crontab fields, each in range" ;;
   esac

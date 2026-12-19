@@ -264,6 +264,8 @@ GIT_USER_EMAIL|none|git email
 #Server
 =AIDE
 TZ|UTC|time zone
+OPENCODE_PAIR_PORT|49374|phone pairing port
+OPENCODE_PAIR_BIND|0.0.0.0|pairing address
 RESTART|unless-stopped|restart policy
 =Sandbox
 SANDBOX_MODEL|OpenCode default|sandbox model
@@ -326,6 +328,14 @@ row_skipped() {
 # key_note KEY: the box of help shown above the question for KEY, if it has one.
 key_note() {
   case $1 in
+    OPENCODE_PAIR_BIND) box '' <<'EOF'
+Host address that the phone pairing port listens on:
+    127.0.0.1       this computer only (use with a reverse proxy)
+    192.168.0.109   one address of this computer, such as its LAN address
+    0.0.0.0         every address (the password is still required)
+The pairing service always requires your web password.
+EOF
+      ;;
     LLAMA_VERS) box '' <<'EOF'
 llama.cpp version. Type one, or none to skip it:
     server-vulkan         GPU through Vulkan (AMD, Intel or NVIDIA)

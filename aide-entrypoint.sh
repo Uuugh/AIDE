@@ -92,4 +92,18 @@ if [ -f /run/secrets/llama_api_key ]; then
   export LLAMA_API_KEY
 fi
 
+# Phone pairing: "opencode pair" keeps its tokens in the background service, not in the
+# server on 4096. The service listens on all container addresses so Docker can publish it;
+# compose.yaml binds the host side (OPENCODE_PAIR_BIND). It always gets the web password.
+# Stop first, so that the new settings take effect. A failure never stops the container.
+pair_service() {
+  as_aide() { gosu aide env HOME="$AIDE_HOME" "$@"; }
+  as_aide opencode service stop || true
+  as_aide opencode service set hostname 0.0.0.0 &&
+    as_aide opencode service set port 49374 &&
+    as_aide opencode service set password "$OPENCODE_PASSWORD" &&
+    as_aide opencode service start
+}
+pair_service >/dev/null 2>&1 || log "WARN: OpenCode background service (phone pairing) not started"
+
 exec gosu aide "$@"

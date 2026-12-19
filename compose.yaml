@@ -32,6 +32,8 @@ services:
       - opencode_password
     ports:
       - ${OPENCODE_PORT:-4096}:4096
+      # Phone pairing (opencode pair). Password protected. The host side is on all host addresses, like port 4096.
+      - ${OPENCODE_PAIR_BIND:-0.0.0.0}:${OPENCODE_PAIR_PORT:-49374}:49374
     volumes:
       - ${PATH_HOME:-${PATH_STACK:-.}/aide}:${AIDE_HOME:-/home/aide}
       - ${PATH_CONFIG:-${PATH_HOME:-${PATH_STACK:-.}/aide}/.config}:${AIDE_HOME:-/home/aide}/.config

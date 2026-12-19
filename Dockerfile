@@ -1,5 +1,12 @@
 # AIDE dev container: OpenCode + Claude Code + Flutter/Dart + Playwright + git.
 # Every version is an ARG so Renovate can bump it and CI can rebuild.
+# Docker CLI and compose binaries come from the official images (pinned).
+# renovate: datasource=docker depName=docker
+ARG DOCKER_CLI_VERSION=29.10.2
+# renovate: datasource=docker depName=docker/compose-bin
+ARG COMPOSE_VERSION=v5.8.1
+FROM docker:${DOCKER_CLI_VERSION}-cli AS docker-cli
+FROM docker/compose-bin:${COMPOSE_VERSION} AS compose-bin
 FROM debian:13-slim
 
 # renovate: datasource=npm depName=@opencode/cli
@@ -34,6 +41,11 @@ RUN install -d -m 0755 /etc/apt/keyrings \
  && if [ -n "$CLAUDE_CODE_VERSION" ]; then apt-get install -y claude-code="${CLAUDE_CODE_VERSION}"; \
     else apt-get install -y claude-code; fi \
  && rm -rf /var/lib/apt/lists/*
+
+# Docker CLI and compose plugin: static binaries only, NO daemon, NO socket.
+# For "docker compose config" and install.sh --dry-run checks. Do not set DOCKER_HOST.
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=compose-bin /docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
 
 # OpenCode, pinned.
 RUN npm install -g "@opencode/cli@${OPENCODE_VERSION}"
