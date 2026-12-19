@@ -488,8 +488,8 @@ folders_step() {
 
   printf '  OpenCode paths inside AIDE (Enter accepts the [default])\n'
   box '' <<'EOF'
-These paths are inside the AIDE container, not on your computer.
-Keep the defaults unless you know why you need to change them.
+^These paths are inside the AIDE container, not on your computer.
+! !!!     Keep the defaults unless you know why you need to change them.     !!!
 EOF
   ask_group '    ' $((LABEL_W - 2)) 'AIDE_HOME|/home/aide|home' \
     'XDG_CONFIG_HOME|$AIDE_HOME/.config|settings' \
@@ -534,6 +534,21 @@ confirm() {
   local answer=''
   read -r -p "    $1 [yes]: " answer || true
   [[ $answer != [nN]* ]]
+}
+
+# conflict_choice WHAT SIZE IMPORT: WHAT already exists in the new AIDE. Sets CHOICE to backup, delete or skip.
+conflict_choice() {
+  local what=$1 size=$2 import=$3
+  printf '  There is already a %s in the new AIDE (%s).\n' "$what" "$size"
+  printf '    1) back up the existing %s and replace it with the migrated one   [default]\n' "$what"
+  printf '    2) delete the existing %s and use the migrated one\n' "$what"
+  printf '    3) keep the existing %s and skip the %s\n' "$what" "$import"
+  ask_valid "  Choice [1]: " 1 valid_choice Choice 3
+  case $ANSWER in
+    1) CHOICE=backup ;;
+    2) CHOICE=delete ;;
+    3) CHOICE=skip ;;
+  esac
 }
 
 # act VERB WHAT [NOTE]: show one thing the script does.
@@ -672,13 +687,38 @@ containers_using() {
   done < <(docker ps -q 2>/dev/null) | awk -F'|' -v p="$1" '{ for (i = 2; i <= NF; i++) if ($i == p) { sub(/^\//, "", $1); print $1; break } }'
 }
 
+# mig_paths DB NEW_ROOT: the sessions remember the folders of the old container (/workspace).
+# In the copied database only, point them at the new folders. The old database is never touched.
+mig_paths() {
+  local db=$1 root=$2
+  command -v python3 >/dev/null 2>&1 || { act note "no python3: the folders in the sessions still say /workspace"; return 0; }
+  as_root python3 -I -c 'import sqlite3, sys
+db, root = sys.argv[1], sys.argv[2]
+# (old folder, new folder): the most specific first.
+rules = [("/workspace/repo", root), ("/workspace/deliverables", root + "/deliverables"), ("/workspace", root)]
+places = [("session", "directory"), ("session_v2", "directory"), ("project", "worktree"),
+          ("project_directory", "directory"), ("worktree", "directory"), ("automation", "directory"), ("artifact", "directory")]
+con = sqlite3.connect(db)
+total = 0
+for table, column in places:
+    if column not in [r[1] for r in con.execute("pragma table_info(" + table + ")")]:
+        continue
+    for old, new in rules:
+        cur = con.execute("update " + table + " set " + column + " = ? || substr(" + column + ", ?) where " + column + " = ? or " + column + " like ?",
+                          (new, len(old) + 1, old, old + "/%"))
+        total += cur.rowcount
+con.commit()
+con.close()
+print(total)' "$db" "$root" | while IFS= read -r n; do act changed "$n folders in the sessions" "/workspace -> $root"; done
+}
+
 # The three files of the OpenCode database; they always go together.
 DB_FILES=(opencode.db opencode.db-wal opencode.db-shm)
 
 # The sessions: a snapshot of the database (works while it is in use), else a copy of its files.
 # A new empty database must not block it. The old -wal and -shm files never go next to a snapshot.
 mig_sessions() {
-  local src=$OLD_DATA/opencode/data dst=$1 bak mode=files move=yes f
+  local src=$OLD_DATA/opencode/data dst=$1 bak mode=files f
   # A snapshot is consistent even while the old container runs. Without python3, the files are copied.
   if command -v python3 >/dev/null 2>&1; then mode=snapshot; else
     act note "no python3: the database files are copied as they are; stop the old container first"
@@ -686,33 +726,37 @@ mig_sessions() {
   # The new AIDE holds its own database; it must be stopped before that is moved.
   run docker compose stop aide >/dev/null 2>&1 || true
   if as_root test -e "$dst/opencode.db"; then
-    printf '  There is already a database in the new place (%s).\n' "$(dusize "$dst/opencode.db")"
-    confirm "move it aside (kept in fresh-backup) and use the old one" || move=no
+    conflict_choice database "$(dusize "$dst/opencode.db")" "sessions import"
+    case $CHOICE in
+      skip) act skipped "sessions: the existing database is kept"; return 0 ;;
+      delete)
+        act deleting "the existing database"
+        for f in "${DB_FILES[@]}"; do as_root rm -f -- "$dst/$f"; done ;;
+    esac
   fi
   as_root mkdir -p -- "$dst"
-  if [[ $move == yes ]]; then
-    bak=$dst/fresh-backup
-    if as_root test -e "$dst/opencode.db"; then
-      act moving "the new database" "to $bak"
-      as_root mkdir -p -- "$bak"
-      for f in "${DB_FILES[@]}"; do
-        if as_root test -e "$dst/$f"; then as_root mv -f -- "$dst/$f" "$bak/$f"; fi
-      done
-    fi
-    if [[ $mode == snapshot ]]; then
-      act snapshot "$src/opencode.db" "a consistent copy while it runs"
-      as_root python3 -I -c 'import sqlite3, sys
+  bak=$dst/fresh-backup
+  if as_root test -e "$dst/opencode.db"; then
+    act moving "the new database" "to $bak"
+    as_root mkdir -p -- "$bak"
+    for f in "${DB_FILES[@]}"; do
+      if as_root test -e "$dst/$f"; then as_root mv -f -- "$dst/$f" "$bak/$f"; fi
+    done
+  fi
+  if [[ $mode == snapshot ]]; then
+    act snapshot "$src/opencode.db" "a consistent copy while it runs"
+    as_root python3 -I -c 'import sqlite3, sys
 s = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
 d = sqlite3.connect(sys.argv[2])
 s.backup(d)
 d.close()' "$src/opencode.db" "$dst/opencode.db" || act failed "the snapshot; nothing was copied for the database"
-    else
-      # The three database files go together.
-      for f in "${DB_FILES[@]}"; do
-        if [[ -e $src/$f ]]; then act copying "$src/$f"; as_root cp -a -- "$src/$f" "$dst/$f"; fi
-      done
-    fi
+  else
+    # The three database files go together.
+    for f in "${DB_FILES[@]}"; do
+      if [[ -e $src/$f ]]; then act copying "$src/$f"; as_root cp -a -- "$src/$f" "$dst/$f"; fi
+    done
   fi
+  if as_root test -e "$dst/opencode.db"; then mig_paths "$dst/opencode.db" "$(env_get AIDE_HOME | grep . || echo /home/aide)/projects"; fi
   mig_copy "$src" "$dst" "${DB_FILES[@]}"
   CHANGED=1
 }
@@ -740,7 +784,7 @@ migrate_copy() {
   done
   SUDO_WHY=''
   if [[ " ${MIG_ITEMS[*]} " == *" sessions "* ]]; then
-    act note "your sessions belong to the folder /workspace; check that the web page lists them"
+    act note "check that the web page lists your sessions"
   fi
 }
 

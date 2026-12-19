@@ -51,8 +51,12 @@ box() {
   # box '' leaves out the blank line above the box.
   printf '%s %s\n' "${1-$'\n'}" "$stars"
   # A line that starts with ! is printed bare, without stars, so that it can be copied.
+  # A line that starts with ^ is centered in the box.
   for line in "${lines[@]}"; do
     if [[ $line == !* ]]; then printf '%s\n' "${line#!}"
+    elif [[ $line == ^* ]]; then
+      line=${line#^}
+      printf ' * %*s%-*s *\n' "$(( (width - ${#line}) / 2 ))" '' "$(( width - (width - ${#line}) / 2 ))" "$line"
     else printf ' * %-*s *\n' "$width" "$line"; fi
   done
   printf ' %s\n' "$stars"
