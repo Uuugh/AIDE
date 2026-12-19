@@ -9,7 +9,7 @@ include:
 
 services:
   aide:
-    container_name: aide
+    container_name: aide-office
     image: ${AIDE_REPO:-ghcr.io/uuugh/aide-office}:${AIDE_VERS:-latest}
     stdin_open: true
     tty: true

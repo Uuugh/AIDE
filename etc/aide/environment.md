@@ -1,5 +1,5 @@
 # AIDE container
-You run in the `aide` container as user `aide`, not root. No `sudo`, no docker.
+You run in the `aide-office` container as user `aide`, not root. No `sudo`, no docker.
 Read only the file you need, in `/etc/aide/`:
 
 | Need | File |

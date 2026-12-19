@@ -656,7 +656,7 @@ pair_lines() {
   # shellcheck disable=SC2016
   printf '    rewrite ^/pair/?(.*)$ /$1 break;\n'
   printf '  Make the QR code (run on this server):\n'
-  printf '    docker exec -it -u aide aide opencode pair --url https://YOUR-HOST/pair\n'
+  printf '    docker exec -it -u aide aide-office opencode pair --url https://YOUR-HOST/pair\n'
   printf '  A pairing link works once and expires in 5 minutes.\n'
 }
 
@@ -898,8 +898,11 @@ MENU
 # The stack folder of an earlier install: its container, this folder, or a search under home.
 find_stack() {
   local dir f
-  dir=$(docker inspect aide --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' 2>/dev/null || true)
-  if [[ -n $dir && -f $dir/.env ]]; then printf '%s' "$dir"; return 0; fi
+  # The container is aide-office now; an install from before the rename is still called aide.
+  for c in aide-office aide; do
+    dir=$(docker inspect "$c" --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' 2>/dev/null || true)
+    if [[ -n $dir && -f $dir/.env ]]; then printf '%s' "$dir"; return 0; fi
+  done
   if [[ -f compose.yaml && -f .env ]] && grep -q '^PATH_STACK=' .env; then printf '%s' "$PWD"; return 0; fi
   # An .env that this installer wrote has a PATH_STACK line.
   while IFS= read -r f; do
@@ -1123,8 +1126,8 @@ EOF
     as_root sed -i '/^alias aide-move-staff=/d' "$BASHRC"
     SUDO_WHY=''
   fi
-  add_alias aide-cli "docker exec -it -u aide aide opencode"
-  add_alias aide-staff-update "docker exec -u root aide aide-staff-update"
+  add_alias aide-cli "docker exec -it -u aide aide-office opencode"
+  add_alias aide-staff-update "docker exec -u root aide-office aide-staff-update"
   add_alias aide-sandbox "docker compose -f $PWD/compose.yaml run --rm sandbox"
 
   if (( START )); then

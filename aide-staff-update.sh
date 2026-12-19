@@ -1,7 +1,7 @@
 #!/bin/sh
 # Update the staff folder (the AIDE-Staff clone) to STAFF_REPO at STAFF_VERS.
 # Runs as root: at container start (from the entrypoint) and on demand:
-#   docker compose exec -u root aide aide-staff-update
+#   docker compose exec -u root aide aide-staff-update   (aide = the compose service)
 # STAFF_VERS: "latest" follows the default branch (git pull --ff-only).
 # Any other value is a tag or branch and is pinned (detached checkout).
 # A new STAFF_REPO, or a switch from a pin back to "latest", clones again:
