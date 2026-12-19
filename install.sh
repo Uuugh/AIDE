@@ -687,29 +687,33 @@ containers_using() {
   done < <(docker ps -q 2>/dev/null) | awk -F'|' -v p="$1" '{ for (i = 2; i <= NF; i++) if ($i == p) { sub(/^\//, "", $1); print $1; break } }'
 }
 
-# mig_paths DB NEW_ROOT: the sessions remember the folders of the old container (/workspace).
-# In the copied database only, point them at the new folders. The old database is never touched.
+# mig_paths DB AIDE_HOME: the sessions remember the old container's folder, /workspace.
+# In the copied database only: /workspace/repo/X becomes AIDE_HOME/projects/X, /workspace/deliverables
+# becomes AIDE_HOME/projects/deliverables, and any other /workspace becomes AIDE_HOME/office. The old database is never touched.
 mig_paths() {
-  local db=$1 root=$2
-  command -v python3 >/dev/null 2>&1 || { act note "no python3: the folders in the sessions still say /workspace"; return 0; }
+  local db=$1 folder=$2
+  command -v python3 >/dev/null 2>&1 || { act note "no python3: the sessions still say /workspace"; return 0; }
   as_root python3 -I -c 'import sqlite3, sys
-db, root = sys.argv[1], sys.argv[2]
-# (old folder, new folder): the most specific first.
-rules = [("/workspace/repo", root), ("/workspace/deliverables", root + "/deliverables"), ("/workspace", root)]
+db, folder = sys.argv[1], sys.argv[2]
+# Absolute folders, and the relative path of a session (the same folder without the first /).
 places = [("session", "directory"), ("session_v2", "directory"), ("project", "worktree"),
           ("project_directory", "directory"), ("worktree", "directory"), ("automation", "directory"), ("artifact", "directory")]
 con = sqlite3.connect(db)
 total = 0
-for table, column in places:
+def move(table, column, old, new):
     if column not in [r[1] for r in con.execute("pragma table_info(" + table + ")")]:
-        continue
+        return 0
+    return con.execute("update " + table + " set " + column + " = ? || substr(" + column + ", ?) where " + column + " = ? or " + column + " like ?",
+                       (new, len(old) + 1, old, old + "/%")).rowcount
+rules = [("/workspace/repo", folder + "/projects"), ("/workspace/deliverables", folder + "/projects/deliverables"), ("/workspace", folder + "/office")]
+for table, column in places:
     for old, new in rules:
-        cur = con.execute("update " + table + " set " + column + " = ? || substr(" + column + ", ?) where " + column + " = ? or " + column + " like ?",
-                          (new, len(old) + 1, old, old + "/%"))
-        total += cur.rowcount
+        total += move(table, column, old, new)
+for old, new in rules:
+    total += move("session", "path", old.lstrip("/"), new.lstrip("/"))
 con.commit()
 con.close()
-print(total)' "$db" "$root" | while IFS= read -r n; do act changed "$n folders in the sessions" "/workspace -> $root"; done
+print(total)' "$db" "$folder" | while IFS= read -r n; do act changed "$n entries in the sessions" "/workspace -> $folder/office and projects"; done
 }
 
 # The three files of the OpenCode database; they always go together.
@@ -756,7 +760,7 @@ d.close()' "$src/opencode.db" "$dst/opencode.db" || act failed "the snapshot; no
       if [[ -e $src/$f ]]; then act copying "$src/$f"; as_root cp -a -- "$src/$f" "$dst/$f"; fi
     done
   fi
-  if as_root test -e "$dst/opencode.db"; then mig_paths "$dst/opencode.db" "$(env_get AIDE_HOME | grep . || echo /home/aide)/projects"; fi
+  if as_root test -e "$dst/opencode.db"; then mig_paths "$dst/opencode.db" "$(env_get AIDE_HOME | grep . || echo /home/aide)"; fi
   mig_copy "$src" "$dst" "${DB_FILES[@]}"
   CHANGED=1
 }
